@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import maplibregl, { type Map as MapLibreMap } from "maplibre-gl";
-import { demoEvents } from "@/lib/demo";
+import { allDemoEntities } from "@/lib/demo";
+
+const mappedEvents = allDemoEntities.filter((entity) => entity.kind === "event" && entity.coordinates);
 
 export function AtlasMap({
   visibleEventIds,
@@ -44,12 +46,12 @@ export function AtlasMap({
     map.on("load", () => {
       const points: GeoJSON.FeatureCollection<GeoJSON.Point, { id: string; title: string; category: string; location: string; selected: boolean }> = {
         type: "FeatureCollection" as const,
-        features: demoEvents.flatMap((event) => {
+        features: mappedEvents.flatMap((event) => {
           if (!event.coordinates) return [];
           return [{
             type: "Feature" as const,
             id: event.id,
-            properties: { id: event.id, title: event.title, category: event.category, location: event.location ?? "", selected: false },
+            properties: { id: event.id, title: event.title, category: event.recordType ?? "Synthetic event", location: event.location ?? "", selected: false },
             geometry: { type: "Point" as const, coordinates: event.coordinates },
           }];
         }),
@@ -113,12 +115,12 @@ export function AtlasMap({
     if (!source) return;
     const data: GeoJSON.FeatureCollection<GeoJSON.Point, { id: string; title: string; category: string; location: string; selected: boolean }> = {
       type: "FeatureCollection",
-      features: demoEvents.flatMap((event) => {
+      features: mappedEvents.flatMap((event) => {
         if (!event.coordinates || !visibleKey.split("|").includes(event.id)) return [];
         return [{
           type: "Feature" as const,
           id: event.id,
-          properties: { id: event.id, title: event.title, category: event.category, location: event.location ?? "", selected: event.id === selectedId },
+          properties: { id: event.id, title: event.title, category: event.recordType ?? "Synthetic event", location: event.location ?? "", selected: event.id === selectedId },
           geometry: { type: "Point" as const, coordinates: event.coordinates },
         }];
       }),
@@ -128,7 +130,7 @@ export function AtlasMap({
 
   useEffect(() => {
     if (!selectedId || !ready || !mapRef.current) return;
-    const event = demoEvents.find((item) => item.id === selectedId);
+    const event = mappedEvents.find((item) => item.id === selectedId);
     if (event?.coordinates) mapRef.current.flyTo({ center: event.coordinates, zoom: Math.max(mapRef.current.getZoom(), 3.1), duration: 600 });
   }, [ready, selectedId]);
 

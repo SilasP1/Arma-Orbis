@@ -9,11 +9,13 @@ import {
   entityById,
   kindLabels,
   navItems,
-  relationEdges,
+  allRelationEdges,
   type DemoEntity,
   type EntityKind,
   type WorkspaceSection,
 } from "@/lib/demo";
+import { formatHistoricalDate } from "@/lib/f20-data";
+import { F20ProgramProfile, HistoricalRecordDetail } from "@/components/f20-views";
 
 type AtlasState = { focusId: string | null; pinnedIds: string[]; compareIds: string[] };
 type SavedAtlas = { id: string; name: string; updatedAt: string; state: AtlasState };
@@ -28,7 +30,7 @@ const pageCopy: Record<WorkspaceSection, { eyebrow: string; title: string; descr
   overview: {
     eyebrow: "PUBLIC INFORMATION WORKSPACE",
     title: "Build a view of what matters to you.",
-    description: "Explore synthetic examples across geography, technology, programs, organizations, and industry.",
+    description: "Explore transparent synthetic fixtures and sourced historical records across programs, organizations, and industry.",
   },
   explore: {
     eyebrow: "OPEN ATLAS",
@@ -38,22 +40,22 @@ const pageCopy: Record<WorkspaceSection, { eyebrow: string; title: string; descr
   programs: {
     eyebrow: "PROGRAMS & OPPORTUNITIES",
     title: "Follow a program into its network.",
-    description: "Browse illustrative programs and opportunities, then connect them to organizations, sectors, and records.",
+    description: "Browse programs and opportunities, then connect them to organizations, sectors, and sourced records.",
   },
   companies: {
     eyebrow: "INDUSTRY DIRECTORY",
     title: "Explore company context.",
-    description: "Synthetic company profiles show how an organization can connect to sectors, programs, and awards.",
+    description: "Explore companies through documented historical roles and clearly labeled synthetic examples.",
   },
   contracts: {
     eyebrow: "AWARDS & CONTRACTS",
     title: "Trace a synthetic award path.",
-    description: "Explore example opportunities and award records with their connected program and company context.",
+    description: "Compare proposals, competitions, agreements, notifications, and awards with their documented context.",
   },
   briefings: {
     eyebrow: "SYNTHETIC RECORDS",
     title: "Browse the demonstration feed.",
-    description: "These invented examples demonstrate how dated public records could connect to a broader atlas.",
+    description: "Sourced historical demo records and invented interface fixtures are labeled separately.",
   },
   saved: {
     eyebrow: "YOUR WORKSPACE",
@@ -63,7 +65,7 @@ const pageCopy: Record<WorkspaceSection, { eyebrow: string; title: string; descr
   methodology: {
     eyebrow: "HOW TO READ THIS PROTOTYPE",
     title: "Methodology and data limits.",
-    description: "The prototype uses invented records to demonstrate navigation, relationships, and source-aware workflows.",
+    description: "The prototype combines a sourced historical F-20 demo with separate invented interface fixtures.",
   },
 };
 
@@ -74,6 +76,12 @@ function kindClass(kind: EntityKind) {
 function shortDate(value?: string) {
   if (!value) return "No date supplied";
   return new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
+}
+
+function entityDate(entity: DemoEntity) {
+  return entity.dataset === "sourced_historical_demo"
+    ? formatHistoricalDate(entity.date ? { start: entity.date, end: null, precision: entity.datePrecision ?? "unknown", local_time: null, timezone: null } : null)
+    : shortDate(entity.date);
 }
 
 function validIds(values: string[]) {
@@ -87,7 +95,7 @@ function connectedEntities(contextIds: string[]) {
     for (const parentId of entity?.parentIds ?? []) {
       if (!output.has(parentId)) output.set(parentId, "Broader context");
     }
-    for (const edge of relationEdges) {
+    for (const edge of allRelationEdges) {
       if (edge.from === id && !output.has(edge.to)) output.set(edge.to, edge.reason);
       if (edge.to === id && !output.has(edge.from)) output.set(edge.from, edge.reason);
     }
@@ -97,8 +105,8 @@ function connectedEntities(contextIds: string[]) {
 
 function sectionEntities(section: WorkspaceSection) {
   if (section === "companies") return allDemoEntities.filter((entity) => entity.kind === "company");
-  if (section === "programs") return allDemoEntities.filter((entity) => entity.kind === "program" || entity.kind === "opportunity");
-  if (section === "contracts") return allDemoEntities.filter((entity) => entity.kind === "contract" || entity.kind === "opportunity");
+  if (section === "programs") return allDemoEntities.filter((entity) => ["program", "initiative", "opportunity"].includes(entity.kind));
+  if (section === "contracts") return allDemoEntities.filter((entity) => ["contract", "opportunity"].includes(entity.kind));
   if (section === "briefings") return allDemoEntities.filter((entity) => entity.kind === "event");
   return allDemoEntities;
 }
@@ -184,11 +192,11 @@ function EntityCard({
 }) {
   return <article className={`record-card ${focused ? "record-card-active" : ""}`}>
     <div className="record-card-main">
-      <div className="record-meta"><span className={kindClass(entity.kind)}>{kindLabels[entity.kind]}</span><span className="synthetic-label">Synthetic example</span></div>
+      <div className="record-meta"><span className={kindClass(entity.kind)}>{kindLabels[entity.kind]}</span><span className={entity.synthetic ? "synthetic-label" : "historical-badge"}>{entity.synthetic ? "Synthetic example" : "Sourced historical demo"}</span>{entity.recordType && <span className="record-type-label">{entity.recordType.replaceAll("_", " ")}</span>}</div>
       <button className="record-title-button" onClick={onFocus} aria-pressed={focused}>{entity.title}</button>
       <p>{entity.summary}</p>
       {reason && <div className="relevance-note"><span aria-hidden="true">↳</span> {reason}</div>}
-      {(entity.date || entity.location) && <div className="record-footer">{entity.date && <time>{shortDate(entity.date)}</time>}{entity.date && entity.location && <span>·</span>}{entity.location && <span>{entity.location}</span>}</div>}
+      {(entity.date || entity.location) && <div className="record-footer">{entity.date && <time>{entityDate(entity)}</time>}{entity.date && entity.location && <span>·</span>}{entity.location && <span>{entity.location}{entity.dataset === "sourced_historical_demo" ? ` · approximate ${entity.geographicPrecision ?? "location"} pin` : ""}</span>}</div>}
     </div>
     <div className="record-actions">
       <button className="button button-small" onClick={onFocus}>{focused ? "Focused" : "Focus"}</button>
@@ -206,6 +214,7 @@ function DetailPanel({
   onPin,
   onCompare,
   onBroaden,
+  recordHref,
 }: {
   focus?: DemoEntity;
   contextIds: string[];
@@ -214,6 +223,7 @@ function DetailPanel({
   onPin: (id: string) => void;
   onCompare: (id: string) => void;
   onBroaden: () => void;
+  recordHref: (id: string) => string;
 }) {
   const comparisons = state.compareIds.map((id) => entityById.get(id)).filter((entity): entity is DemoEntity => Boolean(entity));
   const related = [...connectedEntities(contextIds).entries()]
@@ -230,15 +240,17 @@ function DetailPanel({
         <h3>{focus.title}</h3>
         <p>{focus.summary}</p>
         <div className="detail-facts">
-          {focus.date && <div><span>Date</span><strong>{shortDate(focus.date)}</strong></div>}
-          {focus.location && <div><span>Location precision</span><strong>{focus.location}</strong></div>}
-          <div><span>Source status</span><strong>Synthetic interface fixture</strong></div>
-          <div><span>Verification</span><strong>Not a real-world record</strong></div>
+          {focus.date && <div><span>Date</span><strong>{entityDate(focus)}</strong></div>}
+          {focus.location && <div><span>Location precision</span><strong>{focus.location}{focus.dataset === "sourced_historical_demo" ? ` · approximate ${focus.geographicPrecision ?? "location"} pin` : ""}</strong></div>}
+          <div><span>Source status</span><strong>{focus.synthetic ? "Synthetic interface fixture" : "Sourced historical demo"}</strong></div>
+          <div><span>Verification</span><strong>{focus.synthetic ? "Not a real-world record" : focus.recordStatus?.replaceAll("_", " ") ?? "Historical source record"}</strong></div>
         </div>
         <div className="detail-action-row">
           <button className={`button button-small ${state.pinnedIds.includes(focus.id) ? "button-selected" : ""}`} onClick={() => onPin(focus.id)}>{state.pinnedIds.includes(focus.id) ? "Pinned to atlas" : "Pin to atlas"}</button>
           <button className={`button button-small ${state.compareIds.includes(focus.id) ? "button-selected" : ""}`} onClick={() => onCompare(focus.id)}>{state.compareIds.includes(focus.id) ? "In comparison" : "Compare"}</button>
         </div>
+        {focus.id === "program-f20" && <Link className="button button-primary detail-profile-link" href={recordHref("program-f20").replace("/records/program-f20", "/programs/f20")}>Open F-20 program profile</Link>}
+        {focus.dataset === "sourced_historical_demo" && <HistoricalRecordDetail entity={focus} onFocus={onFocus} onPin={onPin} pinnedIds={state.pinnedIds} hrefForRecord={recordHref} />}
         <button className="text-button broaden-button" onClick={onBroaden}>{focus.parentIds.some((id) => entityById.has(id)) ? "← Broaden to related parent" : "Clear current focus"}</button>
       </div>
       <div className="related-section">
@@ -273,10 +285,10 @@ function SavedAtlases({ atlases, onOpen, onDelete }: { atlases: SavedAtlas[]; on
   })}</div>;
 }
 
-export function Workspace({ initialSection = "overview" }: { initialSection?: WorkspaceSection }) {
+export function Workspace({ initialSection = "overview", initialFocusId, profileProgramId }: { initialSection?: WorkspaceSection; initialFocusId?: string; profileProgramId?: string }) {
   const router = useRouter();
   const [section] = useState(initialSection);
-  const [atlas, setAtlas] = useState<AtlasState>(EMPTY_ATLAS);
+  const [atlas, setAtlas] = useState<AtlasState>(() => ({ focusId: initialFocusId ?? null, pinnedIds: [], compareIds: [] }));
   const [history, setHistory] = useState<AtlasState[]>([]);
   const [savedAtlases, setSavedAtlases] = useState<SavedAtlas[]>([]);
   const [recentIds, setRecentIds] = useState<string[]>([]);
@@ -299,8 +311,9 @@ export function Workspace({ initialSection = "overview" }: { initialSection?: Wo
       const urlFocus = url.searchParams.get("focus");
       const urlPins = validIds((url.searchParams.get("pins") ?? "").split(",").filter(Boolean));
       const urlCompare = validIds((url.searchParams.get("compare") ?? "").split(",").filter(Boolean));
-      const hasUrlContext = Boolean(urlFocus || urlPins.length || urlCompare.length);
-      const isKnownFocus = urlFocus && known.has(urlFocus) ? urlFocus : null;
+      const hasUrlContext = Boolean(url.searchParams.has("focus") || urlPins.length || urlCompare.length);
+      const requestedFocus = urlFocus || initialFocusId;
+      const isKnownFocus = requestedFocus && known.has(requestedFocus) ? requestedFocus : null;
       let stored: AtlasState = EMPTY_ATLAS;
       let loadedAtlases: SavedAtlas[] = [];
       let loadedRecent: string[] = [];
@@ -317,13 +330,13 @@ export function Workspace({ initialSection = "overview" }: { initialSection?: Wo
       setRecentIds(loadedRecent);
       setAtlas(hasUrlContext
         ? { focusId: isKnownFocus, pinnedIds: urlPins, compareIds: urlCompare }
-        : { focusId: stored.focusId && known.has(stored.focusId) ? stored.focusId : null, pinnedIds: validIds(stored.pinnedIds ?? []), compareIds: validIds(stored.compareIds ?? []) });
+        : { focusId: isKnownFocus || (stored.focusId && known.has(stored.focusId) ? stored.focusId : null), pinnedIds: validIds(stored.pinnedIds ?? []), compareIds: validIds(stored.compareIds ?? []) });
       setSessionDate(new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" }).format(new Date()));
       setHydrated(true);
     };
     const frame = window.requestAnimationFrame(hydrate);
     return () => { cancelled = true; window.cancelAnimationFrame(frame); };
-  }, []);
+  }, [initialFocusId]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -379,7 +392,7 @@ export function Workspace({ initialSection = "overview" }: { initialSection?: Wo
   const searchResults = useMemo(() => {
     const query = search.trim().toLowerCase();
     if (!query) return [];
-    return allDemoEntities.filter((entity) => `${entity.title} ${entity.kind} ${entity.summary} ${entity.location ?? ""}`.toLowerCase().includes(query)).slice(0, 8);
+    return allDemoEntities.filter((entity) => `${entity.title} ${entity.aliases?.join(" ") ?? ""} ${entity.kind} ${entity.recordType ?? ""} ${entity.recordStatus ?? ""} ${entity.summary} ${entity.location ?? ""}`.toLowerCase().includes(query)).slice(0, 30);
   }, [search]);
   const searchGroups = useMemo(() => {
     const groups = new Map<EntityKind, DemoEntity[]>();
@@ -439,6 +452,22 @@ export function Workspace({ initialSection = "overview" }: { initialSection?: Wo
     return query ? `${href}?${query}` : href;
   }
 
+  function recordHref(id: string, context: AtlasState = atlas) {
+    return navHref(`/records/${encodeURIComponent(id)}`, { ...context, focusId: id });
+  }
+
+  function openF20Profile() {
+    const next = { ...atlas, focusId: "program-f20" };
+    commitAtlas(next);
+    router.push(navHref("/programs/f20", next));
+    remember("program-f20");
+  }
+
+  function selectSearchResult(id: string) {
+    if (id === "program-f20") openF20Profile();
+    else focusEntity(id);
+  }
+
   function saveAtlas() {
     const name = savedName.trim();
     if (!name) { setNotice("Give this atlas a name before saving."); return; }
@@ -467,6 +496,7 @@ export function Workspace({ initialSection = "overview" }: { initialSection?: Wo
 
   const mainSurface = section === "methodology" ? <Methodology />
     : section === "saved" ? <SavedAtlases atlases={savedAtlases} onOpen={openSavedAtlas} onDelete={(id) => setSavedAtlases((items) => items.filter((item) => item.id !== id))} />
+      : profileProgramId === "program-f20" ? <F20ProgramProfile atlas={atlas} onFocus={focusEntity} onPin={(id) => toggleId("pinnedIds", id)} onCompare={(id) => toggleId("compareIds", id)} recordHref={(id) => recordHref(id)} openF20Profile={openF20Profile} />
       : <>
         {section === "overview" && <div className="overview-callout"><span className="callout-mark" aria-hidden="true">AO</span><div><strong>Start anywhere. Keep what you find.</strong><p>Your atlas gathers chosen context as you explore. Use the map, browse records, or search directly.</p></div><Link href={navHref("/atlas")} className="button button-primary">Open atlas</Link></div>}
         <section className="explorer panel" aria-label="Atlas explorer">
@@ -486,7 +516,7 @@ export function Workspace({ initialSection = "overview" }: { initialSection?: Wo
             {contextIds.length > 0 && <span className="context-filter-hint">Atlas context is active above · remove context there to broaden discovery</span>}
           </div>
           <div className={`explorer-body ${layout === "list" ? "explorer-list-mode" : ""}`}>
-            {layout === "map" && <div className="map-frame"><AtlasMap visibleEventIds={visibleMapIds} selectedId={focusedEntity?.kind === "event" ? focusedEntity.id : null} onSelect={focusEntity} /><div className="map-status"><span className="status-dot" /> Synthetic demo locations · coarse geography</div></div>}
+          {layout === "map" && <div className="map-frame"><AtlasMap visibleEventIds={visibleMapIds} selectedId={focusedEntity?.kind === "event" ? focusedEntity.id : null} onSelect={focusEntity} /><div className="map-status"><span className="status-dot" /> Public examples · approximate mapped geography</div></div>}
             <div className="record-list" aria-label="Matching records">
               {records.length ? records.map((entity) => <EntityCard key={entity.id} entity={entity} reason={contextIds.length ? connected.get(entity.id) : undefined} focused={atlas.focusId === entity.id} pinned={atlas.pinnedIds.includes(entity.id)} compared={atlas.compareIds.includes(entity.id)} onFocus={() => focusEntity(entity.id)} onPin={() => toggleId("pinnedIds", entity.id)} onCompare={() => toggleId("compareIds", entity.id)} />)
                 : <div className="empty-state"><h2>No records match this view</h2><p>Remove a filter or broaden the atlas context to see more examples.</p><button className="button button-quiet" onClick={() => { setKindFilter("all"); commitAtlas(EMPTY_ATLAS); }}>Clear filters and context</button></div>}
@@ -502,35 +532,35 @@ export function Workspace({ initialSection = "overview" }: { initialSection?: Wo
       <div className="global-search-wrap">
         <label className="global-search"><span aria-hidden="true">⌕</span><input ref={searchRef} value={search} onFocus={() => setSearchOpen(true)} onChange={(event) => { setSearch(event.target.value); setSearchOpen(true); }} placeholder="Search countries, sectors, companies, programs…" aria-label="Search all demo records" aria-controls="search-results" /><kbd>/</kbd></label>
         {searchOpen && search.trim() && <div className="search-results" id="search-results" role="listbox" aria-label="Search results">
-          <div className="search-results-heading">{searchResults.length} {searchResults.length === 1 ? "match" : "matches"} · synthetic catalog</div>
+          <div className="search-results-heading">{searchResults.length} {searchResults.length === 1 ? "match" : "matches"} · demo catalog</div>
           {searchGroups.length ? searchGroups.map(([kind, entities]) => <div className="search-group" role="group" aria-label={kindLabels[kind]} key={kind}>
             <div className="search-group-heading">{kindLabels[kind]}</div>
             {entities.map((entity) => <div className="search-result" key={entity.id} role="option" aria-selected={atlas.focusId === entity.id}>
-              <button className="search-result-main" onClick={() => focusEntity(entity.id)}><strong>{entity.title}</strong><small>{entity.summary}</small></button>
+              <button className="search-result-main" onClick={() => selectSearchResult(entity.id)}><strong>{entity.title}</strong><small>{entity.summary}</small>{entity.recordType && <small className="search-record-type">{entity.synthetic ? "Synthetic fixture" : "Sourced historical demo"} · {entity.recordType.replaceAll("_", " ")}</small>}</button>
               <button className="icon-button" onClick={() => toggleId("pinnedIds", entity.id)} aria-label={`Pin ${entity.title} to atlas`}>{atlas.pinnedIds.includes(entity.id) ? "✓" : "+"}</button>
             </div>)}
           </div>) : <p className="search-empty">No match. Try a country, technology, company, program, or event.</p>}
           <div className="search-footer"><span>Press Esc to close</span><button onClick={() => { setSearch(""); setSearchOpen(false); }}>Clear search</button></div>
         </div>}
       </div>
-      <div className="header-status"><span className="status-dot" /> DEMO DATA <span className="status-divider" /> <span>All records synthetic</span></div>
+      <div className="header-status"><span className="status-dot" /> HISTORICAL + SYNTHETIC DEMO <span className="status-divider" /> <span>No live feed</span></div>
     </header>
     <div className="mobile-nav" aria-label="Primary navigation">{navItems.map((item) => <Link key={item.section} href={navHref(item.href)} className={section === item.section ? "nav-link-active" : ""} aria-current={section === item.section ? "page" : undefined}>{item.label}</Link>)}</div>
     <div className="app-layout">
       <nav className="side-nav" aria-label="Primary navigation">
         <div className="nav-heading">WORKSPACE</div>
         {navItems.map((item) => <Link key={item.section} href={navHref(item.href)} className={`side-nav-link ${section === item.section ? "side-nav-active" : ""}`} aria-current={section === item.section ? "page" : undefined}>{item.label}</Link>)}
-        <div className="nav-footer"><strong>DEMO WORKSPACE</strong><span>Invented records only</span><span>Static prototype · v0.1</span></div>
+        <div className="nav-footer"><strong>DEMO WORKSPACE</strong><span>Historical sources + synthetic fixtures</span><span>Static prototype · v0.1</span></div>
       </nav>
       <div className="page-columns">
         <section className="primary-column">
-          <div className="page-heading"><div><p className="eyebrow">{sectionInfo.eyebrow}</p><h1>{sectionInfo.title}</h1><p className="page-description">{sectionInfo.description}</p></div><div className="session-date"><span>SESSION DATE · UTC</span><strong>{sessionDate || "—"}</strong></div></div>
+          <div className="page-heading"><div><p className="eyebrow">{profileProgramId ? "SOURCED HISTORICAL DEMO · PROGRAM PROFILE" : sectionInfo.eyebrow}</p><h1>{profileProgramId ? "Northrop F-20 Tigershark" : sectionInfo.title}</h1><p className="page-description">{profileProgramId ? "A traceable historical record of development, policy, flight testing, and procurement outcomes." : sectionInfo.description}</p></div><div className="session-date"><span>VIEW DATE · UTC</span><strong>{sessionDate || "—"}</strong></div></div>
           {mainSurface}
         </section>
         <div className="right-column">
           <AtlasContext state={atlas} onFocus={focusEntity} onRemove={removeId} onClear={() => commitAtlas(EMPTY_ATLAS)} onUndo={() => { const previous = history.at(-1); if (previous) { setAtlas(previous); setHistory((items) => items.slice(0, -1)); } }} canUndo={history.length > 0} onSave={() => setIsNaming(true)} copyLink={copyAtlasLink} />
           {isNaming && <div className="save-atlas-form panel"><label htmlFor="atlas-name">Name this atlas</label><input id="atlas-name" value={savedName} onChange={(event) => setSavedName(event.target.value)} placeholder="e.g. Autonomy and industry" maxLength={60} onKeyDown={(event) => { if (event.key === "Enter") saveAtlas(); if (event.key === "Escape") setIsNaming(false); }} /><div><button className="button button-primary" onClick={saveAtlas}>Save atlas</button><button className="button button-quiet" onClick={() => setIsNaming(false)}>Cancel</button></div></div>}
-          <DetailPanel focus={focusedEntity} contextIds={contextIds} state={atlas} onFocus={focusEntity} onPin={(id) => toggleId("pinnedIds", id)} onCompare={(id) => toggleId("compareIds", id)} onBroaden={broadenContext} />
+          <DetailPanel focus={focusedEntity} contextIds={contextIds} state={atlas} onFocus={focusEntity} onPin={(id) => toggleId("pinnedIds", id)} onCompare={(id) => toggleId("compareIds", id)} onBroaden={broadenContext} recordHref={(id) => recordHref(id)} />
         </div>
       </div>
     </div>
@@ -541,9 +571,9 @@ export function Workspace({ initialSection = "overview" }: { initialSection?: Wo
 
 function Methodology() {
   return <div className="methodology-grid">
-    <article className="panel method-card"><p className="eyebrow">DEMO CONTENT</p><h2>Every record is invented</h2><p>This public prototype uses synthetic examples for interface testing. The names, events, programs, companies, opportunities, and awards shown here are not real and do not describe current activity.</p></article>
-    <article className="panel method-card"><p className="eyebrow">ATLAS CONTEXT</p><h2>Relationships are explicit</h2><p>Related items come from visible links in the demo fixtures. Suggestions explain the relationship that connects them. The prototype does not infer interests from passive browsing or claim to use machine learning.</p></article>
-    <article className="panel method-card"><p className="eyebrow">SOURCE HANDLING</p><h2>Evidence must travel with claims</h2><p>A future record should distinguish its event date, report date, ingestion date, validity period, source document, and verification status. A source URL alone is not proof that a claim is correct.</p></article>
-    <article className="panel method-card"><p className="eyebrow">GEOGRAPHY & SAFETY</p><h2>Use public, coarse context</h2><p>Published maps should use coarse public geography and historical or aggregated information. Do not publish precise live operational locations, routes, movements, or predicted destinations for military assets.</p></article>
+    <article className="panel method-card"><p className="eyebrow">DATASETS</p><h2>Historical sources and synthetic fixtures are distinct</h2><p>The F-20 Tigershark profile is a sourced historical demo. Other interface fixtures are explicitly synthetic. Neither category is a live intelligence feed, and synthetic fixtures do not assert real-world facts.</p></article>
+    <article className="panel method-card"><p className="eyebrow">ATLAS CONTEXT</p><h2>Relationships are explicit</h2><p>Historical record links retain their documented roles, association scope, and evidence citations. Venue and equipment context are separated from direct participation. The prototype does not infer interests from passive browsing or claim to use machine learning.</p></article>
+    <article className="panel method-card"><p className="eyebrow">SOURCE HANDLING</p><h2>Dates keep their documented precision</h2><p>Event and procurement dates remain at year, month, or day precision as stated in the seed. Unknown clock times remain unknown. Source publication dates are shown separately from event dates. A cited source supports a claim but does not by itself make every claim verified.</p></article>
+    <article className="panel method-card"><p className="eyebrow">GEOGRAPHY & SAFETY</p><h2>Map pins are approximate historical places</h2><p>F-20 pins use coarse site or waypoint coordinates from the historical seed and are labeled approximate. Do not publish precise live operational locations, routes, movements, or predicted destinations for military assets.</p></article>
   </div>;
 }

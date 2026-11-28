@@ -1,3 +1,5 @@
+import { f20AtlasEntities, f20RelationEdges } from "@/lib/f20-data";
+
 export type EntityKind =
   | "country"
   | "sector"
@@ -5,6 +7,9 @@ export type EntityKind =
   | "organization"
   | "company"
   | "program"
+  | "initiative"
+  | "equipment"
+  | "person"
   | "opportunity"
   | "contract"
   | "event";
@@ -14,10 +19,26 @@ export type DemoEntity = {
   title: string;
   kind: EntityKind;
   summary: string;
-  synthetic: true;
+  synthetic: boolean;
+  dataset?: "synthetic_fixture" | "sourced_historical_demo";
+  aliases?: string[];
   date?: string;
+  datePrecision?: string;
+  dateNote?: string;
   location?: string;
   coordinates?: [number, number];
+  geographicPrecision?: string;
+  recordType?: string;
+  recordStatus?: string;
+  sourceIds?: string[];
+  evidence?: Array<{ source_id: string; locator: string }>;
+  tagIds?: string[];
+  associations?: Array<{
+    entity_id: string; group: string; role: string; role_label: string;
+    scope: "direct" | "context" | "venue_context" | "equipment_context";
+    via_id: string | null; relationship_id: string; evidence: Array<{ source_id: string; locator: string }>;
+  }>;
+  locations?: Array<{ place_id: string; role: string }>;
   parentIds: string[];
 };
 
@@ -158,7 +179,7 @@ export const demoEvents: DemoEvent[] = [
   },
 ];
 
-export const allDemoEntities: DemoEntity[] = [...demoEntities, ...demoEvents];
+export const allDemoEntities: DemoEntity[] = [...demoEntities, ...demoEvents, ...f20AtlasEntities];
 export const entityById = new Map(allDemoEntities.map((entity) => [entity.id, entity]));
 
 export const relationEdges = [
@@ -185,6 +206,8 @@ export const relationEdges = [
   { from: "opportunity-example-call", to: "demo-004", reason: "Same synthetic procurement context" },
 ] as const;
 
+export const allRelationEdges = [...relationEdges, ...f20RelationEdges];
+
 export const kindLabels: Record<EntityKind, string> = {
   country: "Country",
   sector: "Technology",
@@ -192,6 +215,9 @@ export const kindLabels: Record<EntityKind, string> = {
   organization: "Organization",
   company: "Company",
   program: "Program",
+  initiative: "Initiative",
+  equipment: "Equipment",
+  person: "Person",
   opportunity: "Opportunity",
   contract: "Contract",
   event: "Event",

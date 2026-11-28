@@ -2,12 +2,12 @@
 
 **Public Geopolitical and Defense Industry Atlas**
 
-Arma Orbis is a source-aware platform concept for exploring public geopolitical developments, institutions, programs, procurement, industry relationships, and economic context. The current website is a static interface prototype. **All displayed records are invented synthetic examples, not real reporting.**
+Arma Orbis is a source-aware platform concept for exploring public geopolitical developments, institutions, programs, procurement, industry relationships, and economic context. The current website is a static interface prototype. It includes a **sourced historical demo** for Northrop's F-20 Tigershark program and separate, explicitly synthetic interface fixtures. It is not a live intelligence feed.
 
 ## Current status
 
-- Implemented: responsive workspace; synchronized map and list views; grouped search across synthetic entity types; connected synthetic country, technology, branch, organization, company, program, opportunity, contract, and event examples; user-built atlas focus, pins, comparisons, undo, URL context, and browser-local saved atlases; methodology page; FastAPI health/readiness/country/event endpoints; PostgreSQL/PostGIS schema and starter migration; optional PostHog initialization; Docker Compose; CI and GitHub Pages workflows; and policy documentation.
-- Not yet implemented: live source ingestion, production datasets, verified F-20 program records, external account sync, authentication, real saved workspaces, live source-linked verification, historical query interface, and production API deployment.
+- Implemented: responsive workspace; synchronized map and list views; grouped search across historical and synthetic records; F-20 program overview, evidence-linked timeline, approximate historical map pins, procurement history, role-aware entity links and six transparent filters; standalone seeded record pages; user-built atlas focus, pins, comparisons, undo, URL context, and browser-local saved atlases; methodology page; FastAPI health/readiness/country/event endpoints; PostgreSQL/PostGIS schema and starter migration; optional PostHog initialization; Docker Compose; CI and GitHub Pages workflows; and policy documentation.
+- Not yet implemented: live source ingestion, production dataset coverage, external account sync, authentication, server-synced saved workspaces, automated source verification, historical knowledge-time queries, or production API deployment. The F-20 page is a historical research demo, not comprehensive intelligence or a live product feed.
 - No live or precise military tracking is present.
 
 ## Stack
@@ -65,4 +65,4 @@ Copy `.env.example` to `.env`. The defaults are for local development only. Neve
 
 ## Known limitations
 
-The website uses bundled synthetic records; its atlas relationships and search do not query the API. Saved atlases are stored in the current browser only. The database contains a small starter schema. The map depends on an external OpenFreeMap style and OpenStreetMap data attribution. There is no live intelligence feed, real contract data, or investment analysis.
+The website uses a bundled versioned F-20 historical seed alongside separate synthetic fixtures; atlas search and relationships do not query the API. Saved atlases are stored in the current browser only. The database contains a small starter schema and does not ingest the F-20 JSON. The map depends on an external OpenFreeMap style and OpenStreetMap data attribution. There is no live intelligence feed or investment analysis.

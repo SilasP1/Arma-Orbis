@@ -37,6 +37,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -r services/api/requirements.txt ruff
       - run: ruff check services/api
-      - run: cd services/api && alembic upgrade head && pytest
+      - run: alembic upgrade head && pytest
+        working-directory: services/api
         env:
           DATABASE_URL: postgresql+psycopg://arma_orbis:arma_orbis_dev@localhost:5432/arma_orbis

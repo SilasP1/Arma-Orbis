@@ -1,13 +1,13 @@
 # Arma Orbis
 
-**Global Military, Geopolitical & Defense Market Intelligence**
+**Public Geopolitical and Defense Industry Atlas**
 
-Arma Orbis is a source-aware intelligence platform concept for connecting public geopolitical events, institutions, procurement, industrial relationships, and economic effects. This repository currently contains an early V0.0 foundation and a local interface prototype. **All displayed observations are synthetic examples, not real reporting.**
+Arma Orbis is a source-aware platform concept for exploring public geopolitical developments, institutions, programs, procurement, industry relationships, and economic context. The current website is a static interface prototype. **All displayed records are invented synthetic examples, not real reporting.**
 
 ## Current status
 
-- Implemented: dark application shell, responsive navigation, MapLibre atlas with clustered synthetic event markers, event list/detail, country examples, methodology page, FastAPI health/readiness/country/event endpoints, PostgreSQL/PostGIS schema and initial migration, idempotent synthetic seed, optional PostHog initialization, Docker Compose, CI starter, and core policy documentation.
-- Not yet implemented: live source ingestion, production data, most domain entities, full search, complete route content, authentication, account controls, full verification workflows, historical query UI, and operational deployment.
+- Implemented: responsive workspace; synchronized map and list views; grouped search across synthetic entity types; connected synthetic country, technology, branch, organization, company, program, opportunity, contract, and event examples; user-built atlas focus, pins, comparisons, undo, URL context, and browser-local saved atlases; methodology page; FastAPI health/readiness/country/event endpoints; PostgreSQL/PostGIS schema and starter migration; optional PostHog initialization; Docker Compose; CI and GitHub Pages workflows; and policy documentation.
+- Not yet implemented: live source ingestion, production datasets, verified F-20 program records, external account sync, authentication, real saved workspaces, live source-linked verification, historical query interface, and production API deployment.
 - No live or precise military tracking is present.
 
 ## Stack
@@ -65,4 +65,4 @@ Copy `.env.example` to `.env`. The defaults are for local development only. Neve
 
 ## Known limitations
 
-The current UI uses bundled synthetic events rather than the API for its map markers. The database contains only a small starter schema. The map depends on an external OpenFreeMap style and OpenStreetMap data attribution. There is no real intelligence feed or investment analysis.
+The website uses bundled synthetic records; its atlas relationships and search do not query the API. Saved atlases are stored in the current browser only. The database contains a small starter schema. The map depends on an external OpenFreeMap style and OpenStreetMap data attribution. There is no live intelligence feed, real contract data, or investment analysis.

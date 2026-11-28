@@ -4,8 +4,8 @@ import "./globals.css";
 import { Analytics } from "@/components/analytics";
 
 export const metadata: Metadata = {
-  title: "Arma Orbis — Strategic Intelligence",
-  description: "A source-aware view of public geopolitical, defense, and industrial developments.",
+  title: "Arma Orbis — Public Intelligence Atlas",
+  description: "Explore public geopolitical, defense, and industrial context through a user-built atlas. This prototype uses synthetic records.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -40,4 +40,5 @@ jobs:
       - run: alembic upgrade head && pytest
         working-directory: services/api
         env:
+          PYTHONPATH: ${{ github.workspace }}/services/api
           DATABASE_URL: postgresql+psycopg://arma_orbis:arma_orbis_dev@localhost:5432/arma_orbis

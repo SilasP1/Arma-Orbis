@@ -1,0 +1,11 @@
+{
+  "name": "arma-orbis",
+  "private": true,
+  "workspaces": ["apps/web"],
+  "scripts": {
+    "dev": "npm run dev --workspace @arma-orbis/web",
+    "build": "npm run build --workspace @arma-orbis/web",
+    "lint": "npm run lint --workspace @arma-orbis/web",
+    "typecheck": "npm run typecheck --workspace @arma-orbis/web"
+  }
+}

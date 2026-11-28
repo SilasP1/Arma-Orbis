@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AtlasMap } from "@/components/atlas-map";
 import { f20Seed, f20TagById, f20Tags, f20SourceById, f20EntityById, f20PlaceById, f20RecordById, associationReason, recordDisplayDate, tagLabels, type F20Association, type F20Event, type F20Procurement } from "@/lib/f20-data";
+import { categoriesForEntity } from "@/lib/catalog-taxonomy";
 import type { DemoEntity } from "@/lib/demo";
 
 type AtlasState = { focusId: string | null; pinnedIds: string[]; compareIds: string[] };
@@ -302,7 +303,7 @@ export function F20EntityProfile({ entity, pinnedIds, watched, onPin, onWatch, o
 
   return <div className="entity-profile">
     <section className="panel entity-profile-overview">
-      <div className="record-meta"><span className="kind-tag kind-company">{entity.kind.replaceAll("_", " ")}</span><span className="historical-badge">Sourced historical demo</span></div>
+      <div className="record-meta"><span className="kind-tag kind-company">{entity.kind.replaceAll("_", " ")}</span>{categoriesForEntity(entity).map((category) => <span className="taxonomy-label" key={category.id}>{category.label}</span>)}<span className="historical-badge">Sourced historical demo</span></div>
       <h2>{entity.title}</h2>
       <p>{sourceEntity?.description ?? entity.summary}</p>
       <div className="entity-profile-actions">

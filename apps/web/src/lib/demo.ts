@@ -1,4 +1,4 @@
-import { f20AtlasEntities, f20RelationEdges } from "@/lib/f20-data";
+import { f20AtlasEntities, f20RelationEdges, f20Seed } from "@/lib/f20-data";
 
 export type EntityKind =
   | "country"
@@ -20,7 +20,7 @@ export type DemoEntity = {
   kind: EntityKind;
   summary: string;
   synthetic: boolean;
-  dataset?: "synthetic_fixture" | "sourced_historical_demo";
+  dataset?: "synthetic_fixture" | "sourced_historical_demo" | "public_reference";
   aliases?: string[];
   date?: string;
   datePrecision?: string;
@@ -30,6 +30,9 @@ export type DemoEntity = {
   geographicPrecision?: string;
   recordType?: string;
   recordStatus?: string;
+  categoryIds?: string[];
+  sourceUrl?: string;
+  sourceLabel?: string;
   sourceIds?: string[];
   evidence?: Array<{ source_id: string; locator: string }>;
   tagIds?: string[];
@@ -179,7 +182,29 @@ export const demoEvents: DemoEvent[] = [
   },
 ];
 
-export const allDemoEntities: DemoEntity[] = [...demoEntities, ...demoEvents, ...f20AtlasEntities];
+// Public program references are directory entries, not claims about currently open solicitations.
+export const publicProgramReferences: DemoEntity[] = [
+  { id: "ref-sbir-sttr", title: "SBIR / STTR", aliases: ["Small Business Innovation Research", "Small Business Technology Transfer"], kind: "program", summary: "Federal research and development funding pathways for small businesses. This directory reference does not represent a current solicitation.", synthetic: false, dataset: "public_reference", categoryIds: ["pathway-sbir-sttr"], sourceUrl: "https://www.sbir.gov/about", sourceLabel: "SBIR.gov · program overview", parentIds: [] },
+  { id: "ref-army-xtech", title: "Army FUZE xTech", aliases: ["xTech", "xTechSearch", "Army xTech"], kind: "program", summary: "U.S. Army prize competitions for technology solutions. Specific competition records and deadlines are not included in this prototype.", synthetic: false, dataset: "public_reference", categoryIds: ["pathway-prize-competition", "pathway-xtech"], sourceUrl: "https://armysbir.army.mil/program/xtech/", sourceLabel: "Army SBIR/STTR · xTech", parentIds: [] },
+  { id: "ref-afwerx-sbir", title: "AFWERX SBIR / STTR", aliases: ["AFWERX", "STRATFI", "TACFI"], kind: "program", summary: "Department of the Air Force SBIR/STTR pathway. No open-topic, award, or deadline status is asserted here.", synthetic: false, dataset: "public_reference", categoryIds: ["pathway-sbir-sttr", "pathway-service-program"], sourceUrl: "https://afwerx.com/programs/sbir-sttr/sbir-sttr-overview/", sourceLabel: "AFWERX · SBIR/STTR overview", parentIds: ["ref-sbir-sttr"] },
+  { id: "ref-diu-cso", title: "DIU Commercial Solutions Opening", aliases: ["DIU", "CSO"], kind: "program", summary: "Defense Innovation Unit commercial solicitation pathway. Individual solicitations are separate opportunity records; none are represented as currently open here.", synthetic: false, dataset: "public_reference", categoryIds: ["pathway-commercial-solutions"], sourceUrl: "https://www.diu.mil/work-with-us/open-solicitations", sourceLabel: "DIU · open solicitations overview", parentIds: [] },
+  { id: "ref-darpa-baa", title: "DARPA Broad Agency Announcements", aliases: ["DARPA", "BAA"], kind: "program", summary: "DARPA research solicitations are tracked as separate opportunities. This is a directory reference, not an active BAA listing.", synthetic: false, dataset: "public_reference", categoryIds: ["pathway-baa", "pathway-r-and-d"], sourceUrl: "https://www.darpa.mil/work-with-us/opportunities", sourceLabel: "DARPA · opportunities", parentIds: [] },
+];
+
+export const allDemoEntities: DemoEntity[] = [...demoEntities, ...demoEvents, ...f20AtlasEntities, ...publicProgramReferences].map((entity) => {
+  if (entity.categoryIds?.length) return entity;
+  if (entity.dataset === "sourced_historical_demo" && entity.kind === "company") {
+    const roles = [...f20Seed.events, ...f20Seed.procurement_records].flatMap((record) => record.associations.filter((association) => association.entity_id === entity.id));
+    const ids = roles.flatMap((association) => association.group === "supplier" ? ["company-supplier"] : association.role === "program_prime" || association.role === "developer" ? ["company-prime"] : association.group === "contractor" ? ["company-contractor"] : []);
+    if (f20Seed.supplier_roles.some((role) => role.company_id === entity.id)) ids.push("company-supplier");
+    return { ...entity, categoryIds: [...new Set(ids.length ? ids : ["company-other"])] };
+  }
+  if (entity.kind === "company" && entity.synthetic) return { ...entity, categoryIds: ["company-startup", "company-integrator"] };
+  if (entity.kind === "contract" || entity.kind === "opportunity") return { ...entity, categoryIds: [entity.recordType ? `record-${entity.recordType}` : "record-other"] };
+  if (entity.kind === "program" && entity.dataset === "sourced_historical_demo") return { ...entity, categoryIds: ["pathway-platform-development", "pathway-r-and-d"] };
+  if (entity.kind === "program" && entity.synthetic) return { ...entity, categoryIds: ["pathway-synthetic"] };
+  return entity;
+});
 export const entityById = new Map(allDemoEntities.map((entity) => [entity.id, entity]));
 
 export const relationEdges = [

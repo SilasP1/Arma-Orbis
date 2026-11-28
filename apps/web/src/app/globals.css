@@ -484,3 +484,6 @@ a { color: inherit; }
   .involvement-row { grid-template-columns: minmax(0, 1fr); gap: 5px; }
   .involvement-row > .button { justify-self: start; }
 }
+.taxonomy-label, .public-ref-label { display: inline-flex; align-items: center; min-height: 22px; padding: 1px 7px; border: 1px solid #455b68; border-radius: 4px; color: #c1d0d6; background: #17252d; font-size: 11px; line-height: 1.3; }
+.public-ref-label { border-color: #5c6d54; color: #d0dcc8; background: #202a20; }
+.public-source-link { display: inline-flex; min-height: 32px; align-items: center; margin-top: 8px; color: var(--accent-strong); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }

@@ -15,6 +15,7 @@ import {
   type WorkspaceSection,
 } from "@/lib/demo";
 import { formatHistoricalDate } from "@/lib/f20-data";
+import { categoriesForEntity, categoryOptionsForSection } from "@/lib/catalog-taxonomy";
 import { F20EntityProfile, F20ProgramProfile, HistoricalRecordDetail } from "@/components/f20-views";
 
 type AtlasState = { focusId: string | null; pinnedIds: string[]; compareIds: string[] };
@@ -30,32 +31,32 @@ const WATCH_STORAGE = "arma-orbis-watch-v1";
 const pageCopy: Record<WorkspaceSection, { eyebrow: string; title: string; description: string }> = {
   overview: {
     eyebrow: "PUBLIC INFORMATION WORKSPACE",
-    title: "Build a view of what matters to you.",
+    title: "Explore",
     description: "Explore transparent synthetic fixtures and sourced historical records across programs, organizations, and industry.",
   },
   explore: {
     eyebrow: "OPEN ATLAS",
-    title: "Explore the connected picture.",
+    title: "Explore",
     description: "Move between the map, records, and relationships while keeping your atlas context intact.",
   },
   programs: {
     eyebrow: "PROGRAMS & OPPORTUNITIES",
-    title: "Follow a program into its network.",
+    title: "Programs & pathways",
     description: "Browse programs and opportunities, then connect them to organizations, sectors, and sourced records.",
   },
   companies: {
     eyebrow: "INDUSTRY DIRECTORY",
-    title: "Explore company context.",
+    title: "Companies",
     description: "Explore companies through documented historical roles and clearly labeled synthetic examples.",
   },
   contracts: {
     eyebrow: "AWARDS & CONTRACTS",
-    title: "Trace a synthetic award path.",
+    title: "Procurement records",
     description: "Compare proposals, competitions, agreements, notifications, and awards with their documented context.",
   },
   briefings: {
     eyebrow: "SYNTHETIC RECORDS",
-    title: "Browse the demonstration feed.",
+    title: "Briefings",
     description: "Sourced historical demo records and invented interface fixtures are labeled separately.",
   },
   saved: {
@@ -185,9 +186,10 @@ function EntityCard({
   onPin: () => void;
   onWatch: () => void;
 }) {
+  const category = categoriesForEntity(entity)[0];
   return <article className={`record-card ${focused ? "record-card-active" : ""}`}>
     <div className="record-card-main">
-      <div className="record-meta"><span className={kindClass(entity.kind)}>{kindLabels[entity.kind]}</span><span className={entity.synthetic ? "synthetic-label" : "historical-badge"}>{entity.synthetic ? "Synthetic example" : "Sourced historical demo"}</span>{entity.recordType && <span className="record-type-label">{entity.recordType.replaceAll("_", " ")}</span>}</div>
+      <div className="record-meta"><span className={kindClass(entity.kind)}>{kindLabels[entity.kind]}</span>{category && <span className="taxonomy-label">{category.label}</span>}{entity.dataset === "public_reference" && <span className="public-ref-label">Public program reference</span>}{entity.recordType && <span className="record-type-label">{entity.recordType.replaceAll("_", " ")}</span>}</div>
       <Link className="record-title-button" href={href}>{entity.title}</Link>
       {(entity.date || entity.location) && <div className="record-footer">{entity.date && <time>{entityDate(entity)}</time>}{entity.date && entity.location && <span>·</span>}{entity.location && <span>{entity.location}{entity.dataset === "sourced_historical_demo" ? ` · approximate ${entity.geographicPrecision ?? "location"} pin` : ""}</span>}</div>}
     </div>
@@ -231,6 +233,7 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [layout, setLayout] = useState<"map" | "list">("map");
   const [notice, setNotice] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -244,6 +247,7 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
       const urlPins = validIds((url.searchParams.get("pins") ?? "").split(",").filter(Boolean));
       const urlCompare = validIds((url.searchParams.get("compare") ?? "").split(",").filter(Boolean));
       const urlFilters = validIds((url.searchParams.get("filters") ?? "").split(",").filter(Boolean));
+      const urlCategory = url.searchParams.get("category") ?? "";
       const hasUrlContext = Boolean(url.searchParams.has("focus") || urlPins.length || urlCompare.length);
       const requestedFocus = urlFocus || initialFocusId;
       const isKnownFocus = requestedFocus && known.has(requestedFocus) ? requestedFocus : null;
@@ -265,6 +269,7 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
       setRecentIds(loadedRecent);
       setWatchIds(loadedWatch);
       setFilterIds(urlFilters);
+      setCategoryFilter(urlCategory);
       setAtlas(hasUrlContext
         ? { focusId: isKnownFocus, pinnedIds: urlPins, compareIds: urlCompare }
         : { focusId: isKnownFocus || (stored.focusId && known.has(stored.focusId) ? stored.focusId : null), pinnedIds: validIds(stored.pinnedIds ?? []), compareIds: validIds(stored.compareIds ?? []) });
@@ -279,16 +284,17 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
     try {
       window.localStorage.setItem(ATLAS_STORAGE, JSON.stringify(atlas));
       const url = new URL(window.location.href);
-      for (const key of ["focus", "pins", "compare"]) url.searchParams.delete(key);
+      for (const key of ["focus", "pins", "compare", "category"]) url.searchParams.delete(key);
       if (atlas.focusId) url.searchParams.set("focus", atlas.focusId);
       if (atlas.pinnedIds.length) url.searchParams.set("pins", atlas.pinnedIds.join(","));
       if (atlas.compareIds.length) url.searchParams.set("compare", atlas.compareIds.join(","));
       if (filterIds.length) url.searchParams.set("filters", filterIds.join(","));
+      if (categoryFilter) url.searchParams.set("category", categoryFilter);
       window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
     } catch {
       // Atlas state remains available in memory when storage is disabled.
     }
-  }, [atlas, filterIds, hydrated]);
+  }, [atlas, categoryFilter, filterIds, hydrated]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -326,13 +332,13 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
     const watched = section === "watchlist" ? sectionItems.filter((item) => watchIds.includes(item.id)) : sectionItems;
     const filterRelated = new Set(filterIds.flatMap((id) => [id, ...connectedEntities([id]).keys()]));
     const contextual = filterIds.length ? watched.filter((item) => filterRelated.has(item.id)) : watched;
-    const filtered = kindFilter === "all" ? contextual : contextual.filter((entity) => entity.kind === kindFilter);
-    return filtered;
-  }, [filterIds, kindFilter, section, sectionItems, watchIds]);
+    const typed = kindFilter === "all" ? contextual : contextual.filter((entity) => entity.kind === kindFilter);
+    return categoryFilter ? typed.filter((entity) => entity.categoryIds?.includes(categoryFilter)) : typed;
+  }, [categoryFilter, filterIds, kindFilter, section, sectionItems, watchIds]);
   const searchResults = useMemo(() => {
     const query = search.trim().toLowerCase();
     if (!query) return [];
-    return allDemoEntities.filter((entity) => `${entity.title} ${entity.aliases?.join(" ") ?? ""} ${entity.kind} ${entity.recordType ?? ""} ${entity.recordStatus ?? ""} ${entity.summary} ${entity.location ?? ""}`.toLowerCase().includes(query)).slice(0, 30);
+    return allDemoEntities.filter((entity) => `${entity.title} ${entity.aliases?.join(" ") ?? ""} ${entity.kind} ${entity.recordType ?? ""} ${entity.recordStatus ?? ""} ${entity.summary} ${entity.location ?? ""} ${categoriesForEntity(entity).map((category) => category.label).join(" ")}`.toLowerCase().includes(query)).slice(0, 30);
   }, [search]);
   const searchGroups = useMemo(() => {
     const groups = new Map<EntityKind, DemoEntity[]>();
@@ -343,6 +349,7 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
   const sectionInfo = pageCopy[section];
   const visibleMapIds = records.filter((entity) => entity.kind === "event").map((entity) => entity.id);
   const filteredKindOptions = [...new Set(sectionItems.map((item) => item.kind))];
+  const categoryOptions = categoryOptionsForSection(section, sectionItems);
 
   function commitAtlas(next: AtlasState) {
     setHistory((current) => [...current.slice(-19), atlas]);
@@ -383,6 +390,7 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
     if (context.pinnedIds.length) params.set("pins", context.pinnedIds.join(","));
     if (context.compareIds.length) params.set("compare", context.compareIds.join(","));
     if (filterIds.length) params.set("filters", filterIds.join(","));
+    if (categoryFilter) params.set("category", categoryFilter);
     const query = params.toString();
     return query ? `${href}?${query}` : href;
   }
@@ -462,7 +470,7 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
         const profile = entityById.get(profileEntityId)!;
         return profile.dataset === "sourced_historical_demo" && !["event", "opportunity", "contract"].includes(profile.kind)
           ? <F20EntityProfile entity={profile} pinnedIds={atlas.pinnedIds} watched={watchIds.includes(profile.id)} onPin={(id) => toggleId("pinnedIds", id)} onWatch={toggleWatch} onUseFilter={applyEntityFilter} onFocus={openEntityProfile} hrefForRecord={profileHref} />
-          : <section className="panel standalone-record"><div className="record-meta"><span className={kindClass(profile.kind)}>{kindLabels[profile.kind]}</span><span className={profile.synthetic ? "synthetic-label" : "historical-badge"}>{profile.synthetic ? "Synthetic fixture" : "Sourced historical demo"}</span></div><h2>{profile.title}</h2><p>{profile.summary}</p><div className="entity-profile-actions"><button className="button button-small" onClick={() => toggleId("pinnedIds", profile.id)}>{atlas.pinnedIds.includes(profile.id) ? "Pinned" : "Pin"}</button><button className="button button-small" onClick={() => toggleWatch(profile.id)}>{watchIds.includes(profile.id) ? "Watching" : "Watch"}</button><button className="button button-primary" onClick={() => applyEntityFilter(profile.id)}>Use as filter in Explore</button></div>{profile.dataset === "sourced_historical_demo" && <HistoricalRecordDetail entity={profile} onFocus={focusEntity} onPin={(id) => toggleId("pinnedIds", id)} pinnedIds={atlas.pinnedIds} hrefForRecord={recordHref} />}</section>;
+          : <section className="panel standalone-record"><div className="record-meta"><span className={kindClass(profile.kind)}>{kindLabels[profile.kind]}</span>{categoriesForEntity(profile).map((category) => <span className="taxonomy-label" key={category.id}>{category.label}</span>)}<span className={profile.synthetic ? "synthetic-label" : profile.dataset === "public_reference" ? "historical-badge" : "historical-badge"}>{profile.synthetic ? "Synthetic fixture" : profile.dataset === "public_reference" ? "Public program reference" : "Sourced historical demo"}</span></div><h2>{profile.title}</h2><p>{profile.summary}</p>{profile.dataset === "public_reference" && profile.sourceUrl && <a className="public-source-link" href={profile.sourceUrl} target="_blank" rel="noreferrer">{profile.sourceLabel ?? "Official program source"} ↗</a>}<div className="entity-profile-actions"><button className="button button-small" onClick={() => toggleId("pinnedIds", profile.id)}>{atlas.pinnedIds.includes(profile.id) ? "Pinned" : "Pin"}</button><button className="button button-small" onClick={() => toggleWatch(profile.id)}>{watchIds.includes(profile.id) ? "Watching" : "Watch"}</button><button className="button button-primary" onClick={() => applyEntityFilter(profile.id)}>Use as filter in Explore</button></div>{profile.dataset === "sourced_historical_demo" && <HistoricalRecordDetail entity={profile} onFocus={focusEntity} onPin={(id) => toggleId("pinnedIds", id)} pinnedIds={atlas.pinnedIds} hrefForRecord={recordHref} />}</section>;
       })()
       : <>
         <section className="explorer panel" aria-label="Atlas explorer">
@@ -470,6 +478,7 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
               <div className="result-summary"><strong>{records.length}</strong> {records.length === 1 ? "record" : "records"}<span> · demo catalog</span></div>
             <div className="toolbar-controls">
               <label className="filter-control"><span>Type</span><select value={kindFilter} onChange={(event) => setKindFilter(event.target.value as KindFilter)} aria-label="Filter records by type"><option value="all">All types</option>{filteredKindOptions.map((kind) => <option key={kind} value={kind}>{kindLabels[kind]}</option>)}</select></label>
+              {categoryOptions.length > 0 && <label className="filter-control"><span>Category</span><select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} aria-label={`Filter ${section} by category`}><option value="">All categories</option>{categoryOptions.map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}</select></label>}
               <div className="view-switch" role="group" aria-label="Choose map or list view">
                 <button className={layout === "map" ? "view-active" : ""} onClick={() => setLayout("map")} aria-pressed={layout === "map"}>Map</button>
                 <button className={layout === "list" ? "view-active" : ""} onClick={() => setLayout("list")} aria-pressed={layout === "list"}>List</button>
@@ -478,14 +487,15 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
           </div>
           <div className="active-filter-row">
             {kindFilter !== "all" && <button className="filter-chip" onClick={() => setKindFilter("all")}>{kindLabels[kindFilter]} <span aria-hidden="true">×</span></button>}
+            {categoryFilter && <button className="filter-chip" onClick={() => setCategoryFilter("")}>{categoryOptions.find((category) => category.id === categoryFilter)?.label ?? categoryFilter} <span aria-hidden="true">×</span></button>}
             {filterIds.map((id) => <button className="filter-chip" key={id} onClick={() => setFilterIds((current) => current.filter((value) => value !== id))}>{entityById.get(id)?.title ?? id} <span aria-hidden="true">×</span></button>)}
-            {(kindFilter !== "all" || filterIds.length > 0) && <button className="text-button" onClick={() => { setKindFilter("all"); setFilterIds([]); }}>Clear filters</button>}
+            {(kindFilter !== "all" || categoryFilter || filterIds.length > 0) && <button className="text-button" onClick={() => { setKindFilter("all"); setCategoryFilter(""); setFilterIds([]); }}>Clear filters</button>}
           </div>
           <div className={`explorer-body ${layout === "list" ? "explorer-list-mode" : ""}`}>
           {layout === "map" && <div className="map-frame"><AtlasMap visibleEventIds={visibleMapIds} selectedId={focusedEntity?.kind === "event" ? focusedEntity.id : null} onSelect={(id) => { focusEntity(id); router.push(recordHref(id)); }} /><div className="map-status">Demo records · approximate locations</div></div>}
             <div className="record-list" aria-label="Matching records">
               {records.length ? records.map((entity) => <EntityCard key={entity.id} entity={entity} focused={atlas.focusId === entity.id} pinned={atlas.pinnedIds.includes(entity.id)} watched={watchIds.includes(entity.id)} href={profileHref(entity.id)} onPin={() => toggleId("pinnedIds", entity.id)} onWatch={() => toggleWatch(entity.id)} />)
-                : <div className="empty-state"><h2>No records match this view</h2><p>Remove a view filter or choose another section.</p><button className="button button-quiet" onClick={() => { setKindFilter("all"); setFilterIds([]); }}>Clear filters</button></div>}
+                : <div className="empty-state"><h2>No records match this view</h2><p>This category has no catalog records yet. The category is ready for future sourced entries.</p><button className="button button-quiet" onClick={() => { setKindFilter("all"); setCategoryFilter(""); setFilterIds([]); }}>Clear filters</button></div>}
             </div>
           </div>
           {section === "overview" && recentIds.length > 0 && <div className="recent-strip"><span>Recently viewed</span>{recentIds.map((id) => { const item = entityById.get(id); return item ? <button key={id} onClick={() => focusEntity(id)}>{item.title}</button> : null; })}</div>}

@@ -1,6 +1,6 @@
 import type { DemoEntity, WorkspaceSection } from "@/lib/demo";
 
-export type CatalogCategory = { id: string; label: string; family: "pathway" | "company_role" | "record_type" };
+export type CatalogCategory = { id: string; label: string; family: "pathway" | "company_role" | "record_type" | "government_org" };
 
 export const catalogCategories: CatalogCategory[] = [
   { id: "pathway-sbir-sttr", label: "SBIR / STTR", family: "pathway" },
@@ -38,6 +38,18 @@ export const catalogCategories: CatalogCategory[] = [
   { id: "record-sbir_phase_ii", label: "SBIR/STTR Phase II award", family: "record_type" },
   { id: "record-sbir_phase_iii", label: "SBIR/STTR Phase III award", family: "record_type" },
   { id: "record-other", label: "Other procurement record", family: "record_type" },
+  { id: "gov-federal-government", label: "Federal government", family: "government_org" },
+  { id: "gov-branch", label: "Federal branch", family: "government_org" },
+  { id: "gov-department", label: "Cabinet department", family: "government_org" },
+  { id: "gov-military-department", label: "Military department", family: "government_org" },
+  { id: "gov-military-service", label: "Military service", family: "government_org" },
+  { id: "gov-military-command", label: "Military command", family: "government_org" },
+  { id: "gov-defense-agency", label: "Defense agency", family: "government_org" },
+  { id: "gov-innovation-office", label: "Innovation office", family: "government_org" },
+  { id: "gov-research-office", label: "Research office", family: "government_org" },
+  { id: "gov-laboratory", label: "Government research laboratory", family: "government_org" },
+  { id: "gov-legislative-agency", label: "Legislative branch agency", family: "government_org" },
+  { id: "gov-dhs-component", label: "DHS component", family: "government_org" },
 ];
 
 const categoryById = new Map(catalogCategories.map((category) => [category.id, category]));
@@ -46,7 +58,7 @@ export function categoryForId(id: string, entity?: DemoEntity): CatalogCategory 
   return categoryById.get(id) ?? {
     id,
     label: id.startsWith("record-") ? entity?.recordType?.replaceAll("_", " ") ?? id.slice("record-".length).replaceAll(/[_-]/g, " ") : id,
-    family: id.startsWith("record-") ? "record_type" : "pathway",
+    family: id.startsWith("record-") ? "record_type" : id.startsWith("gov-") ? "government_org" : "pathway",
   };
 }
 
@@ -55,7 +67,7 @@ export function categoriesForEntity(entity: DemoEntity) {
 }
 
 export function categoryOptionsForSection(section: WorkspaceSection, entities: DemoEntity[]) {
-  const family = section === "companies" ? "company_role" : section === "contracts" ? "record_type" : "pathway";
+  const family = section === "companies" ? "company_role" : section === "contracts" ? "record_type" : section === "government" ? "government_org" : "pathway";
   const fixed = catalogCategories.filter((category) => category.family === family);
   const fixedIds = new Set(fixed.map((category) => category.id));
   const discovered = [...new Set(entities.flatMap((entity) => entity.categoryIds ?? []))]

@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { AtlasMap } from "@/components/atlas-map";
 import { f20Seed, f20TagById, f20Tags, f20SourceById, f20EntityById, f20PlaceById, f20RecordById, associationReason, recordDisplayDate, tagLabels, type F20Association, type F20Event, type F20Procurement } from "@/lib/f20-data";
 import { categoriesForEntity } from "@/lib/catalog-taxonomy";
-import type { DemoEntity } from "@/lib/demo";
+import { allDemoEntities, entityById, type DemoEntity } from "@/lib/demo";
 
 type AtlasState = { focusId: string | null; pinnedIds: string[]; compareIds: string[] };
 type HistoricalRecord = F20Event | F20Procurement;
@@ -303,9 +303,10 @@ export function F20EntityProfile({ entity, pinnedIds, watched, onPin, onWatch, o
 
   return <div className="entity-profile">
     <section className="panel entity-profile-overview">
-      <div className="record-meta"><span className="kind-tag kind-company">{entity.kind.replaceAll("_", " ")}</span>{categoriesForEntity(entity).map((category) => <span className="taxonomy-label" key={category.id}>{category.label}</span>)}<span className="historical-badge">Sourced historical demo</span></div>
+      <div className="record-meta"><span className="kind-tag kind-company">{entity.kind.replaceAll("_", " ")}</span>{entity.organizationType && <span className="organization-type-label">{entity.organizationType}</span>}{categoriesForEntity(entity).map((category) => <span className="taxonomy-label" key={category.id}>{category.label}</span>)}<span className="historical-badge">Sourced historical demo</span></div>
       <h2>{entity.title}</h2>
       <p>{sourceEntity?.description ?? entity.summary}</p>
+      {entity.sourceUrl && <a className="public-source-link" href={entity.sourceUrl} target="_blank" rel="noreferrer">{entity.sourceLabel ?? "Official source"} ↗</a>}
       <div className="entity-profile-actions">
         <button className={`button button-small ${pinnedIds.includes(entity.id) ? "button-selected" : ""}`} onClick={() => onPin(entity.id)} aria-pressed={pinnedIds.includes(entity.id)}>{pinnedIds.includes(entity.id) ? "Pinned" : "Pin"}</button>
         <button className={`button button-small ${watched ? "button-selected" : ""}`} onClick={() => onWatch(entity.id)} aria-pressed={watched}>{watched ? "Watching" : "Watch"}</button>
@@ -323,5 +324,7 @@ export function F20EntityProfile({ entity, pinnedIds, watched, onPin, onWatch, o
     </section>
 
     {supplierRoles.length > 0 && <section className="panel entity-involvement"><h3>Documented supplier roles</h3>{supplierRoles.map((role) => <article className="supplier-role-row" key={`${role.equipment_id}-${role.role}`}><strong>{role.role.replaceAll("_", " ")}</strong><span>{role.component} · {f20EntityById.get(role.equipment_id)?.name ?? role.equipment_id}</span><span>Equipment context · {role.contract_status.replaceAll("_", " ")}; no verified subcontract asserted.</span><EvidenceList evidence={role.evidence} compact /><button className="text-button" onClick={() => onFocus(role.equipment_id)}>Open related equipment →</button></article>)}</section>}
+
+    {entity.jurisdiction === "US" && <section className="panel org-tree-section"><h3>Organization links</h3>{entity.parentIds.length > 0 && <div className="org-link-group"><span>Parent</span>{entity.parentIds.map((id) => entityById.get(id)).filter((item): item is DemoEntity => Boolean(item)).map((item) => <button key={item.id} onClick={() => onFocus(item.id)}>{item.title}</button>)}</div>}{allDemoEntities.some((item) => item.parentIds.includes(entity.id)) && <div className="org-link-group"><span>Components and related offices</span>{allDemoEntities.filter((item) => item.parentIds.includes(entity.id)).map((item) => <button key={item.id} onClick={() => onFocus(item.id)}>{item.title}</button>)}</div>}</section>}
   </div>;
 }

@@ -49,6 +49,11 @@ const pageCopy: Record<WorkspaceSection, { eyebrow: string; title: string; descr
     title: "Companies",
     description: "Explore companies through documented historical roles and clearly labeled synthetic examples.",
   },
+  government: {
+    eyebrow: "UNITED STATES · ORGANIZATIONS",
+    title: "U.S. Government",
+    description: "Federal branches, departments, services, agencies, and research laboratories.",
+  },
   contracts: {
     eyebrow: "AWARDS & CONTRACTS",
     title: "Procurement records",
@@ -112,6 +117,7 @@ function connectedEntities(contextIds: string[]) {
 
 function sectionEntities(section: WorkspaceSection) {
   if (section === "companies") return allDemoEntities.filter((entity) => entity.kind === "company");
+  if (section === "government") return allDemoEntities.filter((entity) => entity.jurisdiction === "US" && ["organization", "branch"].includes(entity.kind));
   if (section === "programs") return allDemoEntities.filter((entity) => ["program", "initiative", "opportunity"].includes(entity.kind));
   if (section === "contracts") return allDemoEntities.filter((entity) => ["contract", "opportunity"].includes(entity.kind));
   if (section === "briefings") return allDemoEntities.filter((entity) => entity.kind === "event");
@@ -189,7 +195,7 @@ function EntityCard({
   const category = categoriesForEntity(entity)[0];
   return <article className={`record-card ${focused ? "record-card-active" : ""}`}>
     <div className="record-card-main">
-      <div className="record-meta"><span className={kindClass(entity.kind)}>{kindLabels[entity.kind]}</span>{category && <span className="taxonomy-label">{category.label}</span>}{entity.dataset === "public_reference" && <span className="public-ref-label">Public program reference</span>}{entity.recordType && <span className="record-type-label">{entity.recordType.replaceAll("_", " ")}</span>}</div>
+      <div className="record-meta"><span className={kindClass(entity.kind)}>{kindLabels[entity.kind]}</span>{entity.organizationType && <span className="organization-type-label">{entity.organizationType}</span>}{category && <span className="taxonomy-label">{category.label}</span>}{entity.dataset === "public_reference" && <span className="public-ref-label">Public reference</span>}{entity.recordType && <span className="record-type-label">{entity.recordType.replaceAll("_", " ")}</span>}</div>
       <Link className="record-title-button" href={href}>{entity.title}</Link>
       {(entity.date || entity.location) && <div className="record-footer">{entity.date && <time>{entityDate(entity)}</time>}{entity.date && entity.location && <span>·</span>}{entity.location && <span>{entity.location}{entity.dataset === "sourced_historical_demo" ? ` · approximate ${entity.geographicPrecision ?? "location"} pin` : ""}</span>}</div>}
     </div>
@@ -234,7 +240,7 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
   const [searchOpen, setSearchOpen] = useState(false);
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
   const [categoryFilter, setCategoryFilter] = useState("");
-  const [layout, setLayout] = useState<"map" | "list">("map");
+  const [layout, setLayout] = useState<"map" | "list">(initialSection === "overview" || initialSection === "explore" || initialSection === "briefings" ? "map" : "list");
   const [notice, setNotice] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -338,7 +344,7 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
   const searchResults = useMemo(() => {
     const query = search.trim().toLowerCase();
     if (!query) return [];
-    return allDemoEntities.filter((entity) => `${entity.title} ${entity.aliases?.join(" ") ?? ""} ${entity.kind} ${entity.recordType ?? ""} ${entity.recordStatus ?? ""} ${entity.summary} ${entity.location ?? ""} ${categoriesForEntity(entity).map((category) => category.label).join(" ")}`.toLowerCase().includes(query)).slice(0, 30);
+    return allDemoEntities.filter((entity) => `${entity.title} ${entity.aliases?.join(" ") ?? ""} ${entity.kind} ${entity.organizationType ?? ""} ${entity.jurisdiction ?? ""} ${entity.recordType ?? ""} ${entity.recordStatus ?? ""} ${entity.summary} ${entity.location ?? ""} ${categoriesForEntity(entity).map((category) => category.label).join(" ")}`.toLowerCase().includes(query)).slice(0, 30);
   }, [search]);
   const searchGroups = useMemo(() => {
     const groups = new Map<EntityKind, DemoEntity[]>();
@@ -350,6 +356,7 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
   const visibleMapIds = records.filter((entity) => entity.kind === "event").map((entity) => entity.id);
   const filteredKindOptions = [...new Set(sectionItems.map((item) => item.kind))];
   const categoryOptions = categoryOptionsForSection(section, sectionItems);
+  const canShowMap = sectionItems.some((entity) => entity.kind === "event" && entity.coordinates);
 
   function commitAtlas(next: AtlasState) {
     setHistory((current) => [...current.slice(-19), atlas]);
@@ -390,7 +397,8 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
     if (context.pinnedIds.length) params.set("pins", context.pinnedIds.join(","));
     if (context.compareIds.length) params.set("compare", context.compareIds.join(","));
     if (filterIds.length) params.set("filters", filterIds.join(","));
-    if (categoryFilter) params.set("category", categoryFilter);
+    const categoryPrefix = href.startsWith("/government") ? "gov-" : href.startsWith("/companies") ? "company-" : href.startsWith("/contracts") ? "record-" : href.startsWith("/programs") && href !== "/programs/f20" ? "pathway-" : "";
+    if (categoryFilter && categoryPrefix && categoryFilter.startsWith(categoryPrefix)) params.set("category", categoryFilter);
     const query = params.toString();
     return query ? `${href}?${query}` : href;
   }
@@ -432,6 +440,8 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
     setFilterIds(nextFilters);
     const target = new URL(navHref("/atlas"), window.location.origin);
     target.searchParams.set("filters", nextFilters.join(","));
+    target.searchParams.delete("category");
+    setCategoryFilter("");
     router.push(`${target.pathname}${target.search}`);
     setNotice(`Explore filtered by ${entityById.get(id)?.title ?? "this entity"}.`);
   }
@@ -470,7 +480,7 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
         const profile = entityById.get(profileEntityId)!;
         return profile.dataset === "sourced_historical_demo" && !["event", "opportunity", "contract"].includes(profile.kind)
           ? <F20EntityProfile entity={profile} pinnedIds={atlas.pinnedIds} watched={watchIds.includes(profile.id)} onPin={(id) => toggleId("pinnedIds", id)} onWatch={toggleWatch} onUseFilter={applyEntityFilter} onFocus={openEntityProfile} hrefForRecord={profileHref} />
-          : <section className="panel standalone-record"><div className="record-meta"><span className={kindClass(profile.kind)}>{kindLabels[profile.kind]}</span>{categoriesForEntity(profile).map((category) => <span className="taxonomy-label" key={category.id}>{category.label}</span>)}<span className={profile.synthetic ? "synthetic-label" : profile.dataset === "public_reference" ? "historical-badge" : "historical-badge"}>{profile.synthetic ? "Synthetic fixture" : profile.dataset === "public_reference" ? "Public program reference" : "Sourced historical demo"}</span></div><h2>{profile.title}</h2><p>{profile.summary}</p>{profile.dataset === "public_reference" && profile.sourceUrl && <a className="public-source-link" href={profile.sourceUrl} target="_blank" rel="noreferrer">{profile.sourceLabel ?? "Official program source"} ↗</a>}<div className="entity-profile-actions"><button className="button button-small" onClick={() => toggleId("pinnedIds", profile.id)}>{atlas.pinnedIds.includes(profile.id) ? "Pinned" : "Pin"}</button><button className="button button-small" onClick={() => toggleWatch(profile.id)}>{watchIds.includes(profile.id) ? "Watching" : "Watch"}</button><button className="button button-primary" onClick={() => applyEntityFilter(profile.id)}>Use as filter in Explore</button></div>{profile.dataset === "sourced_historical_demo" && <HistoricalRecordDetail entity={profile} onFocus={focusEntity} onPin={(id) => toggleId("pinnedIds", id)} pinnedIds={atlas.pinnedIds} hrefForRecord={recordHref} />}</section>;
+          : <section className="panel standalone-record"><div className="record-meta"><span className={kindClass(profile.kind)}>{kindLabels[profile.kind]}</span>{profile.organizationType && <span className="organization-type-label">{profile.organizationType}</span>}{categoriesForEntity(profile).map((category) => <span className="taxonomy-label" key={category.id}>{category.label}</span>)}<span className={profile.synthetic ? "synthetic-label" : profile.dataset === "public_reference" ? "public-ref-label" : "historical-badge"}>{profile.synthetic ? "Synthetic fixture" : profile.dataset === "public_reference" ? "Public reference" : "Sourced historical demo"}</span></div><h2>{profile.title}</h2><p>{profile.summary}</p>{profile.dataset === "public_reference" && profile.sourceUrl && <a className="public-source-link" href={profile.sourceUrl} target="_blank" rel="noreferrer">{profile.sourceLabel ?? "Official source"} ↗</a>}<div className="entity-profile-actions"><button className="button button-small" onClick={() => toggleId("pinnedIds", profile.id)}>{atlas.pinnedIds.includes(profile.id) ? "Pinned" : "Pin"}</button><button className="button button-small" onClick={() => toggleWatch(profile.id)}>{watchIds.includes(profile.id) ? "Watching" : "Watch"}</button><button className="button button-primary" onClick={() => applyEntityFilter(profile.id)}>Use as filter in Explore</button></div>{profile.jurisdiction === "US" && <section className="org-tree-section"><h3>Organization links</h3>{profile.parentIds.length > 0 && <div className="org-link-group"><span>Parent</span>{profile.parentIds.map((id) => entityById.get(id)).filter((item): item is DemoEntity => Boolean(item)).map((item) => <Link key={item.id} href={profileHref(item.id)}>{item.title}</Link>)}</div>}{allDemoEntities.filter((item) => item.parentIds.includes(profile.id)).length > 0 && <div className="org-link-group"><span>Components and related offices</span>{allDemoEntities.filter((item) => item.parentIds.includes(profile.id)).map((item) => <Link key={item.id} href={profileHref(item.id)}>{item.title}</Link>)}</div>}</section>}{profile.dataset === "sourced_historical_demo" && <HistoricalRecordDetail entity={profile} onFocus={openEntityProfile} onPin={(id) => toggleId("pinnedIds", id)} pinnedIds={atlas.pinnedIds} hrefForRecord={recordHref} />}</section>;
       })()
       : <>
         <section className="explorer panel" aria-label="Atlas explorer">
@@ -479,10 +489,10 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
             <div className="toolbar-controls">
               <label className="filter-control"><span>Type</span><select value={kindFilter} onChange={(event) => setKindFilter(event.target.value as KindFilter)} aria-label="Filter records by type"><option value="all">All types</option>{filteredKindOptions.map((kind) => <option key={kind} value={kind}>{kindLabels[kind]}</option>)}</select></label>
               {categoryOptions.length > 0 && <label className="filter-control"><span>Category</span><select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} aria-label={`Filter ${section} by category`}><option value="">All categories</option>{categoryOptions.map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}</select></label>}
-              <div className="view-switch" role="group" aria-label="Choose map or list view">
+              {canShowMap && <div className="view-switch" role="group" aria-label="Choose map or list view">
                 <button className={layout === "map" ? "view-active" : ""} onClick={() => setLayout("map")} aria-pressed={layout === "map"}>Map</button>
                 <button className={layout === "list" ? "view-active" : ""} onClick={() => setLayout("list")} aria-pressed={layout === "list"}>List</button>
-              </div>
+              </div>}
             </div>
           </div>
           <div className="active-filter-row">
@@ -492,7 +502,7 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
             {(kindFilter !== "all" || categoryFilter || filterIds.length > 0) && <button className="text-button" onClick={() => { setKindFilter("all"); setCategoryFilter(""); setFilterIds([]); }}>Clear filters</button>}
           </div>
           <div className={`explorer-body ${layout === "list" ? "explorer-list-mode" : ""}`}>
-          {layout === "map" && <div className="map-frame"><AtlasMap visibleEventIds={visibleMapIds} selectedId={focusedEntity?.kind === "event" ? focusedEntity.id : null} onSelect={(id) => { focusEntity(id); router.push(recordHref(id)); }} /><div className="map-status">Demo records · approximate locations</div></div>}
+          {canShowMap && layout === "map" && <div className="map-frame"><AtlasMap visibleEventIds={visibleMapIds} selectedId={focusedEntity?.kind === "event" ? focusedEntity.id : null} onSelect={(id) => { focusEntity(id); router.push(recordHref(id)); }} /><div className="map-status">Demo records · approximate locations</div></div>}
             <div className="record-list" aria-label="Matching records">
               {records.length ? records.map((entity) => <EntityCard key={entity.id} entity={entity} focused={atlas.focusId === entity.id} pinned={atlas.pinnedIds.includes(entity.id)} watched={watchIds.includes(entity.id)} href={profileHref(entity.id)} onPin={() => toggleId("pinnedIds", entity.id)} onWatch={() => toggleWatch(entity.id)} />)
                 : <div className="empty-state"><h2>No records match this view</h2><p>This category has no catalog records yet. The category is ready for future sourced entries.</p><button className="button button-quiet" onClick={() => { setKindFilter("all"); setCategoryFilter(""); setFilterIds([]); }}>Clear filters</button></div>}
@@ -546,6 +556,7 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
 function Methodology() {
   return <div className="methodology-grid">
     <article className="panel method-card"><p className="eyebrow">DATASETS</p><h2>Historical sources and synthetic fixtures are distinct</h2><p>The F-20 Tigershark profile is a sourced historical demo. Other interface fixtures are explicitly synthetic. Neither category is a live intelligence feed, and synthetic fixtures do not assert real-world facts.</p></article>
+    <article className="panel method-card"><p className="eyebrow">U.S. ORGANIZATIONS</p><h2>Starter directory, not a complete registry</h2><p>The U.S. Government directory currently indexes selected federal branches, defense departments, military services, agencies, innovation offices, and government research laboratories. Each public reference links to its official source; coverage is incomplete.</p></article>
     <article className="panel method-card"><p className="eyebrow">ATLAS CONTEXT</p><h2>Relationships are explicit</h2><p>Historical record links retain their documented roles, association scope, and evidence citations. Venue and equipment context are separated from direct participation. The prototype does not infer interests from passive browsing or claim to use machine learning.</p></article>
     <article className="panel method-card"><p className="eyebrow">SOURCE HANDLING</p><h2>Dates keep their documented precision</h2><p>Event and procurement dates remain at year, month, or day precision as stated in the seed. Unknown clock times remain unknown. Source publication dates are shown separately from event dates. A cited source supports a claim but does not by itself make every claim verified.</p></article>
     <article className="panel method-card"><p className="eyebrow">GEOGRAPHY & SAFETY</p><h2>Map pins are approximate historical places</h2><p>F-20 pins use coarse site or waypoint coordinates from the historical seed and are labeled approximate. Do not publish precise live operational locations, routes, movements, or predicted destinations for military assets.</p></article>

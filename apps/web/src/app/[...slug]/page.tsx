@@ -5,6 +5,7 @@ import type { WorkspaceSection } from "@/lib/demo";
 const routeSections: Record<string, WorkspaceSection> = {
   programs: "programs",
   companies: "companies",
+  government: "government",
   contracts: "contracts",
   briefings: "briefings",
   saved: "saved",

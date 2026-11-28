@@ -487,3 +487,10 @@ a { color: inherit; }
 .taxonomy-label, .public-ref-label { display: inline-flex; align-items: center; min-height: 22px; padding: 1px 7px; border: 1px solid #455b68; border-radius: 4px; color: #c1d0d6; background: #17252d; font-size: 11px; line-height: 1.3; }
 .public-ref-label { border-color: #5c6d54; color: #d0dcc8; background: #202a20; }
 .public-source-link { display: inline-flex; min-height: 32px; align-items: center; margin-top: 8px; color: var(--accent-strong); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.organization-type-label { display: inline-flex; align-items: center; min-height: 22px; padding: 1px 7px; border: 1px solid #4a6574; border-radius: 4px; color: #c9d9df; background: #1a2b35; font-size: 11px; line-height: 1.3; }
+.org-tree-section { display: grid; gap: 12px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+.org-tree-section h3 { margin: 0; font-size: 16px; }
+.org-link-group { display: grid; justify-items: start; gap: 7px; }
+.org-link-group > span { color: var(--muted); font-size: 12px; }
+.org-link-group a, .org-link-group button { min-height: 28px; border: 0; padding: 0; background: transparent; color: var(--accent-strong); font-size: 13px; text-align: left; text-decoration: none; cursor: pointer; }
+.org-link-group a:hover, .org-link-group button:hover { text-decoration: underline; text-underline-offset: 3px; }

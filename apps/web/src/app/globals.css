@@ -410,3 +410,77 @@ a { color: inherit; }
   .f20-record-head { align-items: flex-start; }
   .f20-record-status { margin-left: 0; }
 }
+
+/* Search-first, low-noise workspace and standalone entity profiles */
+.app-header { grid-template-columns: 220px minmax(280px, 1fr) auto; gap: 20px; min-height: 68px; padding-block: 9px; }
+.app-layout { display: block; }
+.side-nav { position: sticky; top: 68px; z-index: 18; display: flex; flex-direction: row; align-items: center; gap: 4px; width: auto; height: auto; min-height: 0; padding: 6px 24px; border-right: 0; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: thin; }
+.side-nav .nav-heading, .side-nav .nav-footer { display: none; }
+.side-nav-link { flex: 0 0 auto; min-height: 36px; margin: 0; padding-inline: 12px; }
+.page-columns { grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; padding: 24px 24px 40px; }
+.page-heading { min-height: 0; margin-bottom: 14px; }
+.page-heading h1 { font-size: clamp(24px, 3vw, 32px); letter-spacing: -.025em; }
+.page-heading .eyebrow, .page-description, .session-date { display: none; }
+.explorer { padding: 0; }
+.explorer-toolbar { padding: 12px 14px; }
+.explorer-body { gap: 12px; }
+.record-card { padding: 12px 14px; }
+.record-card-main > p, .relevance-note { display: none; }
+.record-meta { gap: 7px; }
+.record-meta .synthetic-label, .record-meta .historical-badge { font-size: 10px; }
+.record-actions { gap: 5px; }
+.record-actions .button { min-height: 30px; padding: 0 9px; }
+.map-status { font-size: 11px; }
+.header-status { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.atlas-context { padding: 14px; }
+.atlas-context .panel-heading { margin-bottom: 9px; }
+.atlas-context .panel-heading h2 { font-size: 16px; }
+.atlas-context .atlas-bucket { margin-top: 12px; }
+.atlas-context .empty-hint { margin: 6px 0; font-size: 12px; }
+.atlas-context .context-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+.atlas-context .context-actions .button { min-height: 30px; padding: 0 8px; font-size: 11px; }
+.atlas-context .save-current { margin-top: 8px; }
+.atlas-focus-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 12px; color: var(--muted); }
+.atlas-focus-row .context-chip { flex: 1; }
+.record-title-button { display: inline-block; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; font-weight: 650; text-align: left; text-decoration: none; }
+.record-title-button:hover { color: var(--accent); text-decoration: underline; }
+.entity-profile { display: grid; gap: 14px; }
+.entity-profile .panel { padding: 18px; }
+.entity-profile-overview h2, .standalone-record > h2 { margin: 10px 0 6px; font-size: 25px; }
+.entity-profile-overview > p, .standalone-record > p { max-width: 760px; color: var(--muted); line-height: 1.55; }
+.entity-profile-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.entity-section-heading { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.entity-section-heading h3, .entity-involvement > h3 { margin: 0; font-size: 17px; }
+.entity-section-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.involvement-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 13px 0; border-top: 1px solid var(--border); }
+.involvement-date { color: var(--muted); font-size: 12px; }
+.involvement-main > a, .watch-row a { color: var(--text); font-weight: 620; text-decoration: none; }
+.involvement-main > a:hover, .watch-row a:hover { color: var(--accent); text-decoration: underline; }
+.involvement-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 5px; color: var(--muted); font-size: 11px; }
+.involvement-main > p { margin: 7px 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.involvement-main .evidence-list { font-size: 11px; }
+.supplier-role-row { display: grid; gap: 5px; padding: 12px 0; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+.supplier-role-row strong { color: var(--text); }
+.watch-list { padding: 4px 16px; }
+.watch-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 58px; border-bottom: 1px solid var(--border); }
+.watch-row:last-child { border-bottom: 0; }
+.watch-row > div { display: flex; align-items: center; gap: 10px; }
+
+@media (max-width: 1050px) {
+  .page-columns { grid-template-columns: minmax(0, 1fr); }
+  .right-column { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .app-header { position: sticky; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 9px 12px; }
+  .global-search-wrap { grid-column: 1 / -1; grid-row: 2; }
+  .header-status { grid-column: 2; grid-row: 1; }
+  .side-nav { top: 112px; padding-inline: 8px; }
+  .side-nav-link { min-height: 34px; padding-inline: 9px; font-size: 12px; }
+  .page-columns { display: flex; flex-direction: column; gap: 14px; padding: 16px 10px 28px; }
+  .primary-column, .right-column { width: 100%; }
+  .right-column { display: block; }
+  .record-card { align-items: flex-start; flex-direction: row; }
+  .record-actions { flex: 0 0 auto; }
+  .involvement-row { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .involvement-row > .button { justify-self: start; }
+}

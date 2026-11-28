@@ -282,3 +282,45 @@ export function HistoricalRecordDetail({ entity, onFocus, onPin, pinnedIds, href
     <h4>Linked records and organizations</h4><F20Associations record={record} onFocus={onFocus} onPin={onPin} pinnedIds={pinnedIds} hrefForRecord={hrefForRecord} />
   </section>;
 }
+
+export function F20EntityProfile({ entity, pinnedIds, watched, onPin, onWatch, onUseFilter, onFocus, hrefForRecord }: {
+  entity: DemoEntity;
+  pinnedIds: string[];
+  watched: boolean;
+  onPin: (id: string) => void;
+  onWatch: (id: string) => void;
+  onUseFilter: (id: string) => void;
+  onFocus: (id: string) => void;
+  hrefForRecord: (id: string) => string;
+}) {
+  const sourceEntity = f20EntityById.get(entity.id);
+  const involvement = allRecords.flatMap((record) => record.associations
+    .filter((association) => association.entity_id === entity.id)
+    .map((association) => ({ record, association })))
+    .sort((a, b) => (b.record.date.start ?? "").localeCompare(a.record.date.start ?? ""));
+  const supplierRoles = f20Seed.supplier_roles.filter((role) => role.company_id === entity.id);
+
+  return <div className="entity-profile">
+    <section className="panel entity-profile-overview">
+      <div className="record-meta"><span className="kind-tag kind-company">{entity.kind.replaceAll("_", " ")}</span><span className="historical-badge">Sourced historical demo</span></div>
+      <h2>{entity.title}</h2>
+      <p>{sourceEntity?.description ?? entity.summary}</p>
+      <div className="entity-profile-actions">
+        <button className={`button button-small ${pinnedIds.includes(entity.id) ? "button-selected" : ""}`} onClick={() => onPin(entity.id)} aria-pressed={pinnedIds.includes(entity.id)}>{pinnedIds.includes(entity.id) ? "Pinned" : "Pin"}</button>
+        <button className={`button button-small ${watched ? "button-selected" : ""}`} onClick={() => onWatch(entity.id)} aria-pressed={watched}>{watched ? "Watching" : "Watch"}</button>
+        <button className="button button-primary" onClick={() => onUseFilter(entity.id)}>Use as filter in Explore</button>
+      </div>
+    </section>
+
+    <section className="panel entity-involvement" aria-labelledby="involvement-title">
+      <div className="entity-section-heading"><div><h3 id="involvement-title">Recent involvement</h3><p>{involvement.length} linked historical {involvement.length === 1 ? "record" : "records"}</p></div></div>
+      {involvement.length ? <div className="involvement-list">{involvement.map(({ record, association }) => <article className="involvement-row" key={`${record.id}-${association.relationship_id}`}>
+        <div className="involvement-date">{recordDisplayDate(record)}</div>
+        <div className="involvement-main"><Link href={hrefForRecord(record.id)}>{"title" in record ? record.title : record.name}</Link><div className="involvement-meta"><span>{"parties" in record ? procurementKindLabel(record.kind) : record.kind.replaceAll("_", " ")}</span><span>{association.role_label}</span><span>{association.scope.replaceAll("_", " ")}</span></div><p>{associationReason(association)}</p><EvidenceList evidence={association.evidence} compact /></div>
+        <button className="button button-small" onClick={() => onPin(record.id)} aria-label={`Pin ${"title" in record ? record.title : record.name}`}>Pin record</button>
+      </article>)}</div> : <p className="empty-hint">No direct record links are listed for this entity in the historical demo.</p>}
+    </section>
+
+    {supplierRoles.length > 0 && <section className="panel entity-involvement"><h3>Documented supplier roles</h3>{supplierRoles.map((role) => <article className="supplier-role-row" key={`${role.equipment_id}-${role.role}`}><strong>{role.role.replaceAll("_", " ")}</strong><span>{role.component} · {f20EntityById.get(role.equipment_id)?.name ?? role.equipment_id}</span><span>Equipment context · {role.contract_status.replaceAll("_", " ")}; no verified subcontract asserted.</span><EvidenceList evidence={role.evidence} compact /><button className="text-button" onClick={() => onFocus(role.equipment_id)}>Open related equipment →</button></article>)}</section>}
+  </div>;
+}

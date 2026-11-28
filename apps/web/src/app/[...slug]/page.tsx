@@ -8,6 +8,7 @@ const routeSections: Record<string, WorkspaceSection> = {
   contracts: "contracts",
   briefings: "briefings",
   saved: "saved",
+  watchlist: "watchlist",
   methodology: "methodology",
   // Preserve the prototype's earlier URLs as aliases into the new workspace.
   briefing: "briefings",
@@ -19,7 +20,6 @@ const routeSections: Record<string, WorkspaceSection> = {
   procurement: "contracts",
   markets: "contracts",
   archive: "briefings",
-  watchlist: "saved",
   settings: "methodology",
 };
 

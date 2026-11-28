@@ -15,7 +15,7 @@ import {
   type WorkspaceSection,
 } from "@/lib/demo";
 import { formatHistoricalDate } from "@/lib/f20-data";
-import { F20ProgramProfile, HistoricalRecordDetail } from "@/components/f20-views";
+import { F20EntityProfile, F20ProgramProfile, HistoricalRecordDetail } from "@/components/f20-views";
 
 type AtlasState = { focusId: string | null; pinnedIds: string[]; compareIds: string[] };
 type SavedAtlas = { id: string; name: string; updatedAt: string; state: AtlasState };
@@ -25,6 +25,7 @@ const EMPTY_ATLAS: AtlasState = { focusId: null, pinnedIds: [], compareIds: [] }
 const ATLAS_STORAGE = "arma-orbis-atlas-v1";
 const SAVED_STORAGE = "arma-orbis-saved-atlases-v1";
 const RECENT_STORAGE = "arma-orbis-recent-v1";
+const WATCH_STORAGE = "arma-orbis-watch-v1";
 
 const pageCopy: Record<WorkspaceSection, { eyebrow: string; title: string; description: string }> = {
   overview: {
@@ -61,6 +62,11 @@ const pageCopy: Record<WorkspaceSection, { eyebrow: string; title: string; descr
     eyebrow: "YOUR WORKSPACE",
     title: "Saved atlases.",
     description: "Saved atlases live in this browser only. They are not uploaded or shared.",
+  },
+  watchlist: {
+    eyebrow: "WATCHING",
+    title: "Watching",
+    description: "Items you chose to keep track of in this browser.",
   },
   methodology: {
     eyebrow: "HOW TO READ THIS PROTOTYPE",
@@ -108,6 +114,7 @@ function sectionEntities(section: WorkspaceSection) {
   if (section === "programs") return allDemoEntities.filter((entity) => ["program", "initiative", "opportunity"].includes(entity.kind));
   if (section === "contracts") return allDemoEntities.filter((entity) => ["contract", "opportunity"].includes(entity.kind));
   if (section === "briefings") return allDemoEntities.filter((entity) => entity.kind === "event");
+  if (section === "watchlist") return [];
   return allDemoEntities;
 }
 
@@ -132,32 +139,22 @@ function AtlasContext({
 }) {
   const focus = state.focusId ? entityById.get(state.focusId) : undefined;
   const pinned = validIds(state.pinnedIds).map((id) => entityById.get(id)).filter((item): item is DemoEntity => Boolean(item));
-  const compared = validIds(state.compareIds).map((id) => entityById.get(id)).filter((item): item is DemoEntity => Boolean(item));
-
   return <section className="panel atlas-context" aria-labelledby="atlas-context-title">
     <div className="panel-heading">
-      <div><p className="eyebrow">USER-BUILT CONTEXT</p><h2 id="atlas-context-title">Your atlas</h2></div>
+      <div><h2 id="atlas-context-title">Atlas</h2></div>
       <span className="local-badge">LOCAL</span>
     </div>
-    <p className="panel-subtitle">Add things as you explore. Nothing gets removed when you branch out.</p>
+    {focus && <div className="atlas-focus-row"><span>Focus</span><ContextChip entity={focus} active onOpen={() => onFocus(focus.id)} /></div>}
     <div className="atlas-bucket">
-      <div className="bucket-label">CURRENT FOCUS</div>
-      {focus ? <ContextChip entity={focus} active onOpen={() => onFocus(focus.id)} /> : <p className="empty-hint">No focus selected. Start anywhere in the atlas.</p>}
-    </div>
-    <div className="atlas-bucket">
-      <div className="bucket-label">PINNED CONTEXT <span>{pinned.length}</span></div>
-      {pinned.length ? <div className="chip-list">{pinned.map((entity) => <ContextChip key={entity.id} entity={entity} onOpen={() => onFocus(entity.id)} onRemove={() => onRemove("pinnedIds", entity.id)} />)}</div> : <p className="empty-hint">Pin entities you want to keep in view.</p>}
-    </div>
-    <div className="atlas-bucket">
-      <div className="bucket-label">COMPARISON <span>{compared.length}</span></div>
-      {compared.length ? <div className="chip-list">{compared.map((entity) => <ContextChip key={entity.id} entity={entity} onOpen={() => onFocus(entity.id)} onRemove={() => onRemove("compareIds", entity.id)} />)}</div> : <p className="empty-hint">Add items to compare them side by side.</p>}
+      <div className="bucket-label">Pinned <span>{pinned.length}</span></div>
+      {pinned.length ? <div className="chip-list">{pinned.map((entity) => <ContextChip key={entity.id} entity={entity} onOpen={() => onFocus(entity.id)} onRemove={() => onRemove("pinnedIds", entity.id)} />)}</div> : <p className="empty-hint">Nothing pinned.</p>}
     </div>
     <div className="context-actions">
       <button className="button button-quiet" onClick={onUndo} disabled={!canUndo}>Undo</button>
-      <button className="button button-quiet" onClick={onClear} disabled={!focus && !pinned.length && !compared.length}>Clear atlas</button>
+      <button className="button button-quiet" onClick={onClear} disabled={!focus && !pinned.length}>Clear</button>
       <button className="button button-quiet" onClick={copyLink}>Copy link</button>
     </div>
-    <button className="button button-primary save-current" onClick={onSave}>Save this atlas</button>
+    <button className="text-button save-current" onClick={onSave}>Save atlas in this browser</button>
   </section>;
 }
 
@@ -173,104 +170,32 @@ function ContextChip({ entity, active, onOpen, onRemove }: { entity: DemoEntity;
 
 function EntityCard({
   entity,
-  reason,
   focused,
   pinned,
-  compared,
-  onFocus,
+  watched,
+  href,
   onPin,
-  onCompare,
+  onWatch,
 }: {
   entity: DemoEntity;
-  reason?: string;
   focused: boolean;
   pinned: boolean;
-  compared: boolean;
-  onFocus: () => void;
+  watched: boolean;
+  href: string;
   onPin: () => void;
-  onCompare: () => void;
+  onWatch: () => void;
 }) {
   return <article className={`record-card ${focused ? "record-card-active" : ""}`}>
     <div className="record-card-main">
       <div className="record-meta"><span className={kindClass(entity.kind)}>{kindLabels[entity.kind]}</span><span className={entity.synthetic ? "synthetic-label" : "historical-badge"}>{entity.synthetic ? "Synthetic example" : "Sourced historical demo"}</span>{entity.recordType && <span className="record-type-label">{entity.recordType.replaceAll("_", " ")}</span>}</div>
-      <button className="record-title-button" onClick={onFocus} aria-pressed={focused}>{entity.title}</button>
-      <p>{entity.summary}</p>
-      {reason && <div className="relevance-note"><span aria-hidden="true">↳</span> {reason}</div>}
+      <Link className="record-title-button" href={href}>{entity.title}</Link>
       {(entity.date || entity.location) && <div className="record-footer">{entity.date && <time>{entityDate(entity)}</time>}{entity.date && entity.location && <span>·</span>}{entity.location && <span>{entity.location}{entity.dataset === "sourced_historical_demo" ? ` · approximate ${entity.geographicPrecision ?? "location"} pin` : ""}</span>}</div>}
     </div>
     <div className="record-actions">
-      <button className="button button-small" onClick={onFocus}>{focused ? "Focused" : "Focus"}</button>
       <button className={`button button-small ${pinned ? "button-selected" : ""}`} onClick={onPin} aria-pressed={pinned}>{pinned ? "Pinned" : "Pin"}</button>
-      <button className={`button button-small ${compared ? "button-selected" : ""}`} onClick={onCompare} aria-pressed={compared}>{compared ? "Comparing" : "Compare"}</button>
+      <button className={`button button-small ${watched ? "button-selected" : ""}`} onClick={onWatch} aria-pressed={watched}>{watched ? "Watching" : "Watch"}</button>
     </div>
   </article>;
-}
-
-function DetailPanel({
-  focus,
-  contextIds,
-  state,
-  onFocus,
-  onPin,
-  onCompare,
-  onBroaden,
-  recordHref,
-}: {
-  focus?: DemoEntity;
-  contextIds: string[];
-  state: AtlasState;
-  onFocus: (id: string) => void;
-  onPin: (id: string) => void;
-  onCompare: (id: string) => void;
-  onBroaden: () => void;
-  recordHref: (id: string) => string;
-}) {
-  const comparisons = state.compareIds.map((id) => entityById.get(id)).filter((entity): entity is DemoEntity => Boolean(entity));
-  const related = [...connectedEntities(contextIds).entries()]
-    .filter(([id]) => !contextIds.includes(id))
-    .slice(0, 6)
-    .map(([id, reason]) => ({ entity: entityById.get(id), reason }))
-    .filter((entry): entry is { entity: DemoEntity; reason: string } => Boolean(entry.entity));
-
-  return <aside className="panel detail-panel" aria-label="Selected record and related context">
-    <div className="panel-heading"><div><p className="eyebrow">RECORD DETAILS</p><h2>{focus ? "In focus" : "Choose a starting point"}</h2></div></div>
-    {focus ? <>
-      <div className="detail-record">
-        <div className="record-meta"><span className={kindClass(focus.kind)}>{kindLabels[focus.kind]}</span><span className="synthetic-label">Synthetic</span></div>
-        <h3>{focus.title}</h3>
-        <p>{focus.summary}</p>
-        <div className="detail-facts">
-          {focus.date && <div><span>Date</span><strong>{entityDate(focus)}</strong></div>}
-          {focus.location && <div><span>Location precision</span><strong>{focus.location}{focus.dataset === "sourced_historical_demo" ? ` · approximate ${focus.geographicPrecision ?? "location"} pin` : ""}</strong></div>}
-          <div><span>Source status</span><strong>{focus.synthetic ? "Synthetic interface fixture" : "Sourced historical demo"}</strong></div>
-          <div><span>Verification</span><strong>{focus.synthetic ? "Not a real-world record" : focus.recordStatus?.replaceAll("_", " ") ?? "Historical source record"}</strong></div>
-        </div>
-        <div className="detail-action-row">
-          <button className={`button button-small ${state.pinnedIds.includes(focus.id) ? "button-selected" : ""}`} onClick={() => onPin(focus.id)}>{state.pinnedIds.includes(focus.id) ? "Pinned to atlas" : "Pin to atlas"}</button>
-          <button className={`button button-small ${state.compareIds.includes(focus.id) ? "button-selected" : ""}`} onClick={() => onCompare(focus.id)}>{state.compareIds.includes(focus.id) ? "In comparison" : "Compare"}</button>
-        </div>
-        {focus.id === "program-f20" && <Link className="button button-primary detail-profile-link" href={recordHref("program-f20").replace("/records/program-f20", "/programs/f20")}>Open F-20 program profile</Link>}
-        {focus.dataset === "sourced_historical_demo" && <HistoricalRecordDetail entity={focus} onFocus={onFocus} onPin={onPin} pinnedIds={state.pinnedIds} hrefForRecord={recordHref} />}
-        <button className="text-button broaden-button" onClick={onBroaden}>{focus.parentIds.some((id) => entityById.has(id)) ? "← Broaden to related parent" : "Clear current focus"}</button>
-      </div>
-      <div className="related-section">
-        <div className="related-heading"><h3>Connected records</h3><span>{related.length}</span></div>
-        {related.length ? related.map(({ entity, reason }) => <div className="related-item" key={entity.id}>
-          <div><span className={kindClass(entity.kind)}>{kindLabels[entity.kind]}</span><button className="related-title" onClick={() => onFocus(entity.id)}>{entity.title}</button><p>{reason}</p></div>
-          <button className="icon-button add-related" onClick={() => onPin(entity.id)} aria-label={`Pin ${entity.title} to atlas`}>+</button>
-        </div>) : <p className="empty-hint">Related entities will appear as you build context.</p>}
-      </div>
-    </> : <div className="detail-empty"><div className="empty-symbol" aria-hidden="true">◎</div><p>Choose any record, search for a topic, or explore the map. You can pin and compare items without losing your current focus.</p><Link className="text-link" href="/methodology">How this demo works →</Link></div>}
-    {comparisons.length > 0 && <section className="comparison-section" aria-labelledby="comparison-title">
-      <div className="related-heading"><h3 id="comparison-title">Side-by-side comparison</h3><span>{comparisons.length}</span></div>
-      <div className="comparison-grid">{comparisons.map((entity) => <article className="comparison-card" key={entity.id}>
-        <span className={kindClass(entity.kind)}>{kindLabels[entity.kind]}</span>
-        <h4>{entity.title}</h4>
-        <p>{entity.summary}</p>
-        <span className="comparison-date">{entity.date ? shortDate(entity.date) : "No date supplied"}</span>
-      </article>)}</div>
-    </section>}
-  </aside>;
 }
 
 function SavedAtlases({ atlases, onOpen, onDelete }: { atlases: SavedAtlas[]; onOpen: (atlas: SavedAtlas) => void; onDelete: (id: string) => void }) {
@@ -285,15 +210,22 @@ function SavedAtlases({ atlases, onOpen, onDelete }: { atlases: SavedAtlas[]; on
   })}</div>;
 }
 
-export function Workspace({ initialSection = "overview", initialFocusId, profileProgramId }: { initialSection?: WorkspaceSection; initialFocusId?: string; profileProgramId?: string }) {
+function Watchlist({ ids, hrefForRecord, onUnwatch }: { ids: string[]; hrefForRecord: (id: string) => string; onUnwatch: (id: string) => void }) {
+  const items = validIds(ids).map((id) => entityById.get(id)).filter((entity): entity is DemoEntity => Boolean(entity));
+  if (!items.length) return <div className="empty-state"><h2>Nothing watched yet</h2><p>Use Watch on any company, program, event, or record to keep it here. Passive views are not added.</p><Link className="button button-primary" href="/atlas">Explore records</Link></div>;
+  return <section className="watch-list panel" aria-label="Watched entities">{items.map((entity) => <article className="watch-row" key={entity.id}><div><span className={kindClass(entity.kind)}>{kindLabels[entity.kind]}</span><Link href={hrefForRecord(entity.id)}>{entity.title}</Link></div><button className="button button-small" onClick={() => onUnwatch(entity.id)}>Unwatch</button></article>)}</section>;
+}
+
+export function Workspace({ initialSection = "overview", initialFocusId, profileProgramId, profileEntityId }: { initialSection?: WorkspaceSection; initialFocusId?: string; profileProgramId?: string; profileEntityId?: string }) {
   const router = useRouter();
   const [section] = useState(initialSection);
   const [atlas, setAtlas] = useState<AtlasState>(() => ({ focusId: initialFocusId ?? null, pinnedIds: [], compareIds: [] }));
   const [history, setHistory] = useState<AtlasState[]>([]);
   const [savedAtlases, setSavedAtlases] = useState<SavedAtlas[]>([]);
   const [recentIds, setRecentIds] = useState<string[]>([]);
+  const [watchIds, setWatchIds] = useState<string[]>([]);
+  const [filterIds, setFilterIds] = useState<string[]>([]);
   const [hydrated, setHydrated] = useState(false);
-  const [sessionDate, setSessionDate] = useState("");
   const [savedName, setSavedName] = useState("");
   const [isNaming, setIsNaming] = useState(false);
   const [search, setSearch] = useState("");
@@ -311,27 +243,31 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
       const urlFocus = url.searchParams.get("focus");
       const urlPins = validIds((url.searchParams.get("pins") ?? "").split(",").filter(Boolean));
       const urlCompare = validIds((url.searchParams.get("compare") ?? "").split(",").filter(Boolean));
+      const urlFilters = validIds((url.searchParams.get("filters") ?? "").split(",").filter(Boolean));
       const hasUrlContext = Boolean(url.searchParams.has("focus") || urlPins.length || urlCompare.length);
       const requestedFocus = urlFocus || initialFocusId;
       const isKnownFocus = requestedFocus && known.has(requestedFocus) ? requestedFocus : null;
       let stored: AtlasState = EMPTY_ATLAS;
       let loadedAtlases: SavedAtlas[] = [];
       let loadedRecent: string[] = [];
+      let loadedWatch: string[] = [];
       try {
         const raw = window.localStorage.getItem(ATLAS_STORAGE);
         if (raw) stored = JSON.parse(raw) as AtlasState;
         loadedAtlases = JSON.parse(window.localStorage.getItem(SAVED_STORAGE) ?? "[]") as SavedAtlas[];
         loadedRecent = validIds(JSON.parse(window.localStorage.getItem(RECENT_STORAGE) ?? "[]") as string[]).slice(0, 5);
+        loadedWatch = validIds(JSON.parse(window.localStorage.getItem(WATCH_STORAGE) ?? "[]") as string[]);
       } catch {
         stored = EMPTY_ATLAS;
       }
       if (cancelled) return;
       setSavedAtlases(Array.isArray(loadedAtlases) ? loadedAtlases : []);
       setRecentIds(loadedRecent);
+      setWatchIds(loadedWatch);
+      setFilterIds(urlFilters);
       setAtlas(hasUrlContext
         ? { focusId: isKnownFocus, pinnedIds: urlPins, compareIds: urlCompare }
         : { focusId: isKnownFocus || (stored.focusId && known.has(stored.focusId) ? stored.focusId : null), pinnedIds: validIds(stored.pinnedIds ?? []), compareIds: validIds(stored.compareIds ?? []) });
-      setSessionDate(new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" }).format(new Date()));
       setHydrated(true);
     };
     const frame = window.requestAnimationFrame(hydrate);
@@ -347,11 +283,17 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
       if (atlas.focusId) url.searchParams.set("focus", atlas.focusId);
       if (atlas.pinnedIds.length) url.searchParams.set("pins", atlas.pinnedIds.join(","));
       if (atlas.compareIds.length) url.searchParams.set("compare", atlas.compareIds.join(","));
+      if (filterIds.length) url.searchParams.set("filters", filterIds.join(","));
       window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
     } catch {
       // Atlas state remains available in memory when storage is disabled.
     }
-  }, [atlas, hydrated]);
+  }, [atlas, filterIds, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try { window.localStorage.setItem(WATCH_STORAGE, JSON.stringify(watchIds)); } catch { /* Watching is optional when storage is disabled. */ }
+  }, [watchIds, hydrated]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -379,16 +321,14 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
 
-  const contextIds = useMemo(() => [...new Set([atlas.focusId, ...atlas.pinnedIds, ...atlas.compareIds].filter((id): id is string => Boolean(id)))], [atlas]);
-  const connected = useMemo(() => connectedEntities(contextIds), [contextIds]);
   const sectionItems = useMemo(() => sectionEntities(section), [section]);
   const records = useMemo(() => {
-    const contextual = contextIds.length
-      ? sectionItems.filter((item) => contextIds.includes(item.id) || connected.has(item.id))
-      : sectionItems;
+    const watched = section === "watchlist" ? sectionItems.filter((item) => watchIds.includes(item.id)) : sectionItems;
+    const filterRelated = new Set(filterIds.flatMap((id) => [id, ...connectedEntities([id]).keys()]));
+    const contextual = filterIds.length ? watched.filter((item) => filterRelated.has(item.id)) : watched;
     const filtered = kindFilter === "all" ? contextual : contextual.filter((entity) => entity.kind === kindFilter);
     return filtered;
-  }, [connected, contextIds, kindFilter, sectionItems]);
+  }, [filterIds, kindFilter, section, sectionItems, watchIds]);
   const searchResults = useMemo(() => {
     const query = search.trim().toLowerCase();
     if (!query) return [];
@@ -436,24 +376,28 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
     commitAtlas({ ...atlas, [collection]: atlas[collection].filter((value) => value !== id) });
   }
 
-  function broadenContext() {
-    if (!focusedEntity) return;
-    const parentId = focusedEntity.parentIds[0];
-    commitAtlas({ ...atlas, focusId: parentId ?? null });
-    if (parentId) remember(parentId);
-  }
 
   function navHref(href: string, context: AtlasState = atlas) {
     const params = new URLSearchParams();
     if (context.focusId) params.set("focus", context.focusId);
     if (context.pinnedIds.length) params.set("pins", context.pinnedIds.join(","));
     if (context.compareIds.length) params.set("compare", context.compareIds.join(","));
+    if (filterIds.length) params.set("filters", filterIds.join(","));
     const query = params.toString();
     return query ? `${href}?${query}` : href;
   }
 
   function recordHref(id: string, context: AtlasState = atlas) {
     return navHref(`/records/${encodeURIComponent(id)}`, { ...context, focusId: id });
+  }
+
+  function profileHref(id: string) {
+    return id === "program-f20" ? navHref("/programs/f20") : recordHref(id);
+  }
+
+  function openEntityProfile(id: string) {
+    focusEntity(id);
+    router.push(profileHref(id));
   }
 
   function openF20Profile() {
@@ -465,7 +409,23 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
 
   function selectSearchResult(id: string) {
     if (id === "program-f20") openF20Profile();
-    else focusEntity(id);
+    else {
+      focusEntity(id);
+      router.push(recordHref(id));
+    }
+  }
+
+  function toggleWatch(id: string) {
+    setWatchIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
+  }
+
+  function applyEntityFilter(id: string) {
+    const nextFilters = filterIds.includes(id) ? filterIds : [...filterIds, id];
+    setFilterIds(nextFilters);
+    const target = new URL(navHref("/atlas"), window.location.origin);
+    target.searchParams.set("filters", nextFilters.join(","));
+    router.push(`${target.pathname}${target.search}`);
+    setNotice(`Explore filtered by ${entityById.get(id)?.title ?? "this entity"}.`);
   }
 
   function saveAtlas() {
@@ -496,12 +456,18 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
 
   const mainSurface = section === "methodology" ? <Methodology />
     : section === "saved" ? <SavedAtlases atlases={savedAtlases} onOpen={openSavedAtlas} onDelete={(id) => setSavedAtlases((items) => items.filter((item) => item.id !== id))} />
-      : profileProgramId === "program-f20" ? <F20ProgramProfile atlas={atlas} onFocus={focusEntity} onPin={(id) => toggleId("pinnedIds", id)} onCompare={(id) => toggleId("compareIds", id)} recordHref={(id) => recordHref(id)} openF20Profile={openF20Profile} />
+      : section === "watchlist" ? <Watchlist ids={watchIds} hrefForRecord={profileHref} onUnwatch={toggleWatch} />
+    : profileProgramId === "program-f20" ? <F20ProgramProfile atlas={atlas} onFocus={openEntityProfile} onPin={(id) => toggleId("pinnedIds", id)} onCompare={(id) => toggleId("compareIds", id)} recordHref={(id) => recordHref(id)} openF20Profile={openF20Profile} />
+      : profileEntityId && entityById.has(profileEntityId) ? (() => {
+        const profile = entityById.get(profileEntityId)!;
+        return profile.dataset === "sourced_historical_demo" && !["event", "opportunity", "contract"].includes(profile.kind)
+          ? <F20EntityProfile entity={profile} pinnedIds={atlas.pinnedIds} watched={watchIds.includes(profile.id)} onPin={(id) => toggleId("pinnedIds", id)} onWatch={toggleWatch} onUseFilter={applyEntityFilter} onFocus={openEntityProfile} hrefForRecord={profileHref} />
+          : <section className="panel standalone-record"><div className="record-meta"><span className={kindClass(profile.kind)}>{kindLabels[profile.kind]}</span><span className={profile.synthetic ? "synthetic-label" : "historical-badge"}>{profile.synthetic ? "Synthetic fixture" : "Sourced historical demo"}</span></div><h2>{profile.title}</h2><p>{profile.summary}</p><div className="entity-profile-actions"><button className="button button-small" onClick={() => toggleId("pinnedIds", profile.id)}>{atlas.pinnedIds.includes(profile.id) ? "Pinned" : "Pin"}</button><button className="button button-small" onClick={() => toggleWatch(profile.id)}>{watchIds.includes(profile.id) ? "Watching" : "Watch"}</button><button className="button button-primary" onClick={() => applyEntityFilter(profile.id)}>Use as filter in Explore</button></div>{profile.dataset === "sourced_historical_demo" && <HistoricalRecordDetail entity={profile} onFocus={focusEntity} onPin={(id) => toggleId("pinnedIds", id)} pinnedIds={atlas.pinnedIds} hrefForRecord={recordHref} />}</section>;
+      })()
       : <>
-        {section === "overview" && <div className="overview-callout"><span className="callout-mark" aria-hidden="true">AO</span><div><strong>Start anywhere. Keep what you find.</strong><p>Your atlas gathers chosen context as you explore. Use the map, browse records, or search directly.</p></div><Link href={navHref("/atlas")} className="button button-primary">Open atlas</Link></div>}
         <section className="explorer panel" aria-label="Atlas explorer">
           <div className="explorer-toolbar">
-            <div className="result-summary"><strong>{records.length}</strong> {records.length === 1 ? "record" : "records"}<span>{contextIds.length ? " connected to your current atlas" : " in the demo catalog"}</span></div>
+              <div className="result-summary"><strong>{records.length}</strong> {records.length === 1 ? "record" : "records"}<span> · demo catalog</span></div>
             <div className="toolbar-controls">
               <label className="filter-control"><span>Type</span><select value={kindFilter} onChange={(event) => setKindFilter(event.target.value as KindFilter)} aria-label="Filter records by type"><option value="all">All types</option>{filteredKindOptions.map((kind) => <option key={kind} value={kind}>{kindLabels[kind]}</option>)}</select></label>
               <div className="view-switch" role="group" aria-label="Choose map or list view">
@@ -510,16 +476,16 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
               </div>
             </div>
           </div>
-          {section === "overview" && <div className="explorer-caption"><span>GLOBAL VIEW</span><span>Choose a record to set focus, pin context, or compare.</span></div>}
           <div className="active-filter-row">
             {kindFilter !== "all" && <button className="filter-chip" onClick={() => setKindFilter("all")}>{kindLabels[kindFilter]} <span aria-hidden="true">×</span></button>}
-            {contextIds.length > 0 && <span className="context-filter-hint">Atlas context is active above · remove context there to broaden discovery</span>}
+            {filterIds.map((id) => <button className="filter-chip" key={id} onClick={() => setFilterIds((current) => current.filter((value) => value !== id))}>{entityById.get(id)?.title ?? id} <span aria-hidden="true">×</span></button>)}
+            {(kindFilter !== "all" || filterIds.length > 0) && <button className="text-button" onClick={() => { setKindFilter("all"); setFilterIds([]); }}>Clear filters</button>}
           </div>
           <div className={`explorer-body ${layout === "list" ? "explorer-list-mode" : ""}`}>
-          {layout === "map" && <div className="map-frame"><AtlasMap visibleEventIds={visibleMapIds} selectedId={focusedEntity?.kind === "event" ? focusedEntity.id : null} onSelect={focusEntity} /><div className="map-status"><span className="status-dot" /> Public examples · approximate mapped geography</div></div>}
+          {layout === "map" && <div className="map-frame"><AtlasMap visibleEventIds={visibleMapIds} selectedId={focusedEntity?.kind === "event" ? focusedEntity.id : null} onSelect={(id) => { focusEntity(id); router.push(recordHref(id)); }} /><div className="map-status">Demo records · approximate locations</div></div>}
             <div className="record-list" aria-label="Matching records">
-              {records.length ? records.map((entity) => <EntityCard key={entity.id} entity={entity} reason={contextIds.length ? connected.get(entity.id) : undefined} focused={atlas.focusId === entity.id} pinned={atlas.pinnedIds.includes(entity.id)} compared={atlas.compareIds.includes(entity.id)} onFocus={() => focusEntity(entity.id)} onPin={() => toggleId("pinnedIds", entity.id)} onCompare={() => toggleId("compareIds", entity.id)} />)
-                : <div className="empty-state"><h2>No records match this view</h2><p>Remove a filter or broaden the atlas context to see more examples.</p><button className="button button-quiet" onClick={() => { setKindFilter("all"); commitAtlas(EMPTY_ATLAS); }}>Clear filters and context</button></div>}
+              {records.length ? records.map((entity) => <EntityCard key={entity.id} entity={entity} focused={atlas.focusId === entity.id} pinned={atlas.pinnedIds.includes(entity.id)} watched={watchIds.includes(entity.id)} href={profileHref(entity.id)} onPin={() => toggleId("pinnedIds", entity.id)} onWatch={() => toggleWatch(entity.id)} />)
+                : <div className="empty-state"><h2>No records match this view</h2><p>Remove a view filter or choose another section.</p><button className="button button-quiet" onClick={() => { setKindFilter("all"); setFilterIds([]); }}>Clear filters</button></div>}
             </div>
           </div>
           {section === "overview" && recentIds.length > 0 && <div className="recent-strip"><span>Recently viewed</span>{recentIds.map((id) => { const item = entityById.get(id); return item ? <button key={id} onClick={() => focusEntity(id)}>{item.title}</button> : null; })}</div>}
@@ -536,16 +502,15 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
           {searchGroups.length ? searchGroups.map(([kind, entities]) => <div className="search-group" role="group" aria-label={kindLabels[kind]} key={kind}>
             <div className="search-group-heading">{kindLabels[kind]}</div>
             {entities.map((entity) => <div className="search-result" key={entity.id} role="option" aria-selected={atlas.focusId === entity.id}>
-              <button className="search-result-main" onClick={() => selectSearchResult(entity.id)}><strong>{entity.title}</strong><small>{entity.summary}</small>{entity.recordType && <small className="search-record-type">{entity.synthetic ? "Synthetic fixture" : "Sourced historical demo"} · {entity.recordType.replaceAll("_", " ")}</small>}</button>
+              <button className="search-result-main" onClick={() => selectSearchResult(entity.id)}><strong>{entity.title}</strong><small>{kindLabels[entity.kind]}{entity.recordType ? ` · ${entity.recordType.replaceAll("_", " ")}` : ""}</small></button>
               <button className="icon-button" onClick={() => toggleId("pinnedIds", entity.id)} aria-label={`Pin ${entity.title} to atlas`}>{atlas.pinnedIds.includes(entity.id) ? "✓" : "+"}</button>
             </div>)}
           </div>) : <p className="search-empty">No match. Try a country, technology, company, program, or event.</p>}
           <div className="search-footer"><span>Press Esc to close</span><button onClick={() => { setSearch(""); setSearchOpen(false); }}>Clear search</button></div>
         </div>}
       </div>
-      <div className="header-status"><span className="status-dot" /> HISTORICAL + SYNTHETIC DEMO <span className="status-divider" /> <span>No live feed</span></div>
+      <div className="header-status">Demo · no live feed</div>
     </header>
-    <div className="mobile-nav" aria-label="Primary navigation">{navItems.map((item) => <Link key={item.section} href={navHref(item.href)} className={section === item.section ? "nav-link-active" : ""} aria-current={section === item.section ? "page" : undefined}>{item.label}</Link>)}</div>
     <div className="app-layout">
       <nav className="side-nav" aria-label="Primary navigation">
         <div className="nav-heading">WORKSPACE</div>
@@ -554,13 +519,12 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
       </nav>
       <div className="page-columns">
         <section className="primary-column">
-          <div className="page-heading"><div><p className="eyebrow">{profileProgramId ? "SOURCED HISTORICAL DEMO · PROGRAM PROFILE" : sectionInfo.eyebrow}</p><h1>{profileProgramId ? "Northrop F-20 Tigershark" : sectionInfo.title}</h1><p className="page-description">{profileProgramId ? "A traceable historical record of development, policy, flight testing, and procurement outcomes." : sectionInfo.description}</p></div><div className="session-date"><span>VIEW DATE · UTC</span><strong>{sessionDate || "—"}</strong></div></div>
+          <div className="page-heading"><div><h1>{profileProgramId ? "Northrop F-20 Tigershark" : profileEntityId ? entityById.get(profileEntityId)?.title : sectionInfo.title}</h1></div>{profileProgramId && <span className="historical-badge">Sourced historical demo · no live feed</span>}</div>
           {mainSurface}
         </section>
         <div className="right-column">
           <AtlasContext state={atlas} onFocus={focusEntity} onRemove={removeId} onClear={() => commitAtlas(EMPTY_ATLAS)} onUndo={() => { const previous = history.at(-1); if (previous) { setAtlas(previous); setHistory((items) => items.slice(0, -1)); } }} canUndo={history.length > 0} onSave={() => setIsNaming(true)} copyLink={copyAtlasLink} />
           {isNaming && <div className="save-atlas-form panel"><label htmlFor="atlas-name">Name this atlas</label><input id="atlas-name" value={savedName} onChange={(event) => setSavedName(event.target.value)} placeholder="e.g. Autonomy and industry" maxLength={60} onKeyDown={(event) => { if (event.key === "Enter") saveAtlas(); if (event.key === "Escape") setIsNaming(false); }} /><div><button className="button button-primary" onClick={saveAtlas}>Save atlas</button><button className="button button-quiet" onClick={() => setIsNaming(false)}>Cancel</button></div></div>}
-          <DetailPanel focus={focusedEntity} contextIds={contextIds} state={atlas} onFocus={focusEntity} onPin={(id) => toggleId("pinnedIds", id)} onCompare={(id) => toggleId("compareIds", id)} onBroaden={broadenContext} recordHref={(id) => recordHref(id)} />
         </div>
       </div>
     </div>

@@ -231,6 +231,7 @@ export type WorkspaceSection =
   | "contracts"
   | "briefings"
   | "saved"
+  | "watchlist"
   | "methodology";
 
 export const navItems: Array<{ label: string; href: string; section: WorkspaceSection }> = [
@@ -240,6 +241,7 @@ export const navItems: Array<{ label: string; href: string; section: WorkspaceSe
   { label: "Companies", href: "/companies", section: "companies" },
   { label: "Awards & contracts", href: "/contracts", section: "contracts" },
   { label: "Briefings", href: "/briefings", section: "briefings" },
+  { label: "Watching", href: "/watchlist", section: "watchlist" },
   { label: "Saved atlases", href: "/saved", section: "saved" },
   { label: "Methodology", href: "/methodology", section: "methodology" },
 ];

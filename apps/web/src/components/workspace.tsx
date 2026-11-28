@@ -33,7 +33,7 @@ export function Workspace() {
     <div className="flex min-h-0 flex-1">
       <aside className="flex w-[192px] shrink-0 flex-col border-r border-[var(--border)] bg-[#0e1721] px-2 py-3 max-md:w-[54px]">
         <div className="px-3 pb-3 text-[9px] font-semibold tracking-[.16em] text-[var(--muted)] max-md:hidden">WORKSPACE</div>
-        <nav className="space-y-0.5">{navItems.map(([name, href, icon]) => <a key={name} href={href} title={name} className={`flex h-8 items-center gap-3 px-3 text-[11px] no-underline ${name === "Atlas" ? "border-l-2 border-[var(--accent)] bg-[#1b2835] text-[var(--text)]" : "border-l-2 border-transparent text-[var(--muted)] hover:bg-[#16222e] hover:text-[var(--text)]"}`}><span className="w-4 text-center text-sm">{icon}</span><span className="max-md:hidden">{name}</span></a>)}</nav>
+        <nav className="space-y-0.5">{navItems.map(([name, href, icon]) => <Link key={name} href={href} title={name} className={`flex h-8 items-center gap-3 px-3 text-[11px] no-underline ${name === "Atlas" ? "border-l-2 border-[var(--accent)] bg-[#1b2835] text-[var(--text)]" : "border-l-2 border-transparent text-[var(--muted)] hover:bg-[#16222e] hover:text-[var(--text)]"}`}><span className="w-4 text-center text-sm">{icon}</span><span className="max-md:hidden">{name}</span></Link>)}</nav>
         <div className="mt-auto border-t border-[var(--border)] px-3 pt-3 text-[9px] leading-4 text-[var(--muted)] max-md:hidden">V0.0 · LOCAL PROTOTYPE<br/><span className="text-[var(--amber)]">SYNTHETIC RECORDS ONLY</span></div>
       </aside>
       <section className="flex min-w-0 flex-1 flex-col">

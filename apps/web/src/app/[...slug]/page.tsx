@@ -8,6 +8,20 @@ const titles: Record<string, string> = {
   archive: "Archive", watchlist: "Watchlist", methodology: "Methodology", settings: "Settings",
 };
 
+export function generateStaticParams() {
+  const sections = [
+    "briefing", "countries", "forces", "equipment", "events", "industry",
+    "procurement", "markets", "archive", "watchlist", "methodology", "settings",
+  ];
+  const countrySlugs = ["example-republic", "demo-federation"];
+  const eventIds = ["demo-001", "demo-002", "demo-003", "demo-004"];
+  return [
+    ...sections.map((section) => ({ slug: [section] })),
+    ...countrySlugs.map((country) => ({ slug: ["countries", country] })),
+    ...eventIds.map((id) => ({ slug: ["events", id] })),
+  ];
+}
+
 export default async function SectionPage({ params }: { params: Promise<{ slug: string[] }> }) {
   const { slug } = await params;
   const section = slug[0] ?? "";

@@ -1,4 +1,5 @@
 import { f20AtlasEntities, f20RelationEdges, f20Seed } from "@/lib/f20-data";
+import { xtechKineticReachEntities, xtechKineticReachRelationEdges } from "@/lib/xtech-kinetic-data";
 
 export type EntityKind =
   | "country"
@@ -11,6 +12,8 @@ export type EntityKind =
   | "equipment"
   | "person"
   | "opportunity"
+  | "submission"
+  | "award"
   | "contract"
   | "event";
 
@@ -30,11 +33,13 @@ export type DemoEntity = {
   geographicPrecision?: string;
   recordType?: string;
   recordStatus?: string;
+  amount?: string;
   categoryIds?: string[];
   organizationType?: string;
   jurisdiction?: string;
   sourceUrl?: string;
   sourceLabel?: string;
+  externalUrl?: string;
   sourceIds?: string[];
   evidence?: Array<{ source_id: string; locator: string }>;
   tagIds?: string[];
@@ -226,7 +231,7 @@ const governmentMetadata: Record<string, Partial<DemoEntity>> = {
   gao: { jurisdiction: "US", organizationType: "Legislative branch agency", categoryIds: ["gov-legislative-agency"], parentIds: ["us-congress"], sourceUrl: "https://www.gao.gov/about", sourceLabel: "GAO · about" },
 };
 
-export const allDemoEntities: DemoEntity[] = [...demoEntities, ...demoEvents, ...f20AtlasEntities, ...publicProgramReferences, ...publicGovernmentEntities].map((rawEntity) => {
+export const allDemoEntities: DemoEntity[] = [...demoEntities, ...demoEvents, ...f20AtlasEntities, ...publicProgramReferences, ...publicGovernmentEntities, ...xtechKineticReachEntities].map((rawEntity) => {
   const entity = governmentMetadata[rawEntity.id] ? {
     ...rawEntity,
     ...governmentMetadata[rawEntity.id],
@@ -302,7 +307,7 @@ export const governmentRelationEdges = [
   { from: "gov-dhs", to: "us-coast-guard", reason: "Armed service within DHS in peacetime" },
 ] as const;
 
-export const allRelationEdges = [...relationEdges, ...governmentRelationEdges, ...f20RelationEdges];
+export const allRelationEdges = [...relationEdges, ...governmentRelationEdges, ...f20RelationEdges, ...xtechKineticReachRelationEdges];
 
 export const kindLabels: Record<EntityKind, string> = {
   country: "Country",
@@ -315,6 +320,8 @@ export const kindLabels: Record<EntityKind, string> = {
   equipment: "Equipment",
   person: "Person",
   opportunity: "Opportunity",
+  submission: "Submission",
+  award: "Prize award",
   contract: "Contract",
   event: "Event",
 };

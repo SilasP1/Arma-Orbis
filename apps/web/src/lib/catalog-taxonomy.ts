@@ -34,6 +34,8 @@ export const catalogCategories: CatalogCategory[] = [
   { id: "record-ota_prototype_agreement", label: "OTA prototype agreement", family: "record_type" },
   { id: "record-grant", label: "Grant", family: "record_type" },
   { id: "record-cooperative_agreement", label: "Cooperative agreement", family: "record_type" },
+  { id: "record-prize-award", label: "Competition cash prize", family: "record_type" },
+  { id: "record-xtech-submission", label: "xTech submission", family: "record_type" },
   { id: "record-sbir_phase_i", label: "SBIR/STTR Phase I award", family: "record_type" },
   { id: "record-sbir_phase_ii", label: "SBIR/STTR Phase II award", family: "record_type" },
   { id: "record-sbir_phase_iii", label: "SBIR/STTR Phase III award", family: "record_type" },

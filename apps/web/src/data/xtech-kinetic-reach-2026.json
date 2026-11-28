@@ -1,0 +1,39 @@
+{
+  "id": "xtech-kinetic-reach-2026",
+  "title": "xTech|Kinetic Reach",
+  "program": "Army FUZE xTech",
+  "status": "Closed · finals completed",
+  "phase2Completed": "2026-11-20",
+  "applicationWindow": { "start": "2026-06-05", "end": "2026-06-30" },
+  "followOnWindow": { "start": "2026-11-21", "end": "2026-11-30", "amount": "Up to $10 million in SBIR contracts", "selectees": "Up to 15" },
+  "location": "Baumholder, Germany",
+  "topics": [
+    "Autonomous container handling and movement",
+    "Future power generation",
+    "Autonomous UAV/UGV forward arming and refueling",
+    "Uncrewed aerial payload transportation",
+    "Uncrewed automated ground recovery"
+  ],
+  "sources": [
+    { "url": "https://xtech.army.mil/competition/xtechkinetic-reach/", "label": "U.S. Army xTech · competition and published finalist roster" },
+    { "url": "https://www.army.mil/article-amp/296984/testing_emerging_sustainment_systems_for_the_modern_battlefield_at_kinetic_reach", "label": "U.S. Army · Kinetic Reach results and prize amounts", "date": "2026-11-21" }
+  ],
+  "disclosureLimit": "The Army's public pages identify finalists and winners, not every applicant or all submitted white papers. The competition page states submissions are treated as privileged information. This dataset therefore includes the 15 named finalists only; it does not represent a complete applicant roster.",
+  "participants": [
+    { "company": "Red Cat Holdings, Inc", "companyId": "xtech-company-red-cat-holdings", "submissionId": "xtech-submission-red-cat-holdings", "submission": "FOX: Autonomous Forward Recharge System for Contested Environments", "topic": "Autonomous UAV/UGV Forward Refueling/Recharge System", "outcome": "Winner", "winner": true, "companyWebsite": "https://redcat.red" },
+    { "company": "Sentient Industries", "companyId": "xtech-company-sentient-industries", "submissionId": "xtech-submission-sentient-industries", "submission": "Power on the Edge: The Self-Propelled Autonomous Charging Node", "topic": "Autonomous UAV/UGV Forward Refueling/Recharge System", "outcome": "Winner", "winner": true, "companyWebsite": "https://sentient.industries" },
+    { "company": "Pvilion, Inc.", "companyId": "xtech-company-pvilion", "submissionId": "xtech-submission-pvilion", "submission": "Pvilion's Camouflage, Concealment, and Deception Solar Powered Integrated Structures (CCD-SPIS)", "topic": "Future Power Generation", "outcome": "Winner", "winner": true, "companyWebsite": "https://www.pvilion.com" },
+    { "company": "Xcurrent Energy Solutions", "companyId": "xtech-company-xcurrent-energy", "submissionId": "xtech-submission-xcurrent-energy", "submission": "Xpad: Autonomous Forward Recharge for Uncrewed Aerial & Ground Systems", "topic": "Autonomous UAV/UGV Forward Refueling/Recharge System", "outcome": "Winner", "winner": true, "companyWebsite": "https://www.xcurrent.tech" },
+    { "company": "Modula S Inc.", "companyId": "xtech-company-modula-s", "submissionId": "xtech-submission-modula-s", "submission": "SBox PowerVault: Low-Signature Airdroppable Hybrid Microgrid Power for Dispersed, Contested Operations", "topic": "Future Power Generation", "outcome": "Winner", "winner": true, "companyWebsite": "https://www.modula-s.com" },
+    { "company": "Forterra", "companyId": "xtech-company-forterra", "submissionId": "xtech-submission-forterra", "submission": "Autonomous Platform for Expeditionary (APEx) Sustainment", "topic": "Autonomous Container Handling/Movement System", "outcome": "Finalist", "winner": false, "companyWebsite": "https://www.forterra.com" },
+    { "company": "Harbinger Praesidia", "companyId": "xtech-company-harbinger-praesidia", "submissionId": "xtech-submission-harbinger-praesidia", "submission": "Series Hybrid AGV for Flexible Mobility and Sustained Power Generation at Constrained FOBs", "topic": "Future Power Generation", "outcome": "Finalist", "winner": false, "companyWebsite": "https://harbinger.industries" },
+    { "company": "Kodama Systems, Inc.", "companyId": "xtech-company-kodama-systems", "submissionId": "xtech-submission-kodama-systems", "submission": "ROVER (Robotic Operations for Vehicle Extraction and Recovery)", "topic": "Uncrewed, Automated, Ground Recovery System", "outcome": "Finalist", "winner": false, "companyWebsite": "https://www.kodama.ai" },
+    { "company": "Legionarius, LLC", "companyId": "xtech-company-legionarius", "submissionId": "xtech-submission-legionarius", "submission": "VECTOR MESH FABRIC – ATTRITABLE EDGE-SENSING FOR CONTESTED SUSTAINMENT", "topic": "Uncrewed, Automated, Ground Recovery System", "outcome": "Finalist", "winner": false, "companyWebsite": "https://www.legionari.us" },
+    { "company": "Mountain Horse Solutions", "companyId": "xtech-company-mountain-horse-solutions", "submissionId": "xtech-submission-mountain-horse-solutions", "submission": "Mountain Horse Solutions UNEX", "topic": "Uncrewed, Automated, Ground Recovery System", "outcome": "Finalist", "winner": false, "companyWebsite": "https://mtnhorse.com" },
+    { "company": "PacMar Technologies", "companyId": "xtech-company-pacmar-technologies", "submissionId": "xtech-submission-pacmar-technologies", "submission": "Amphibious Container Transport System (ACTS)", "topic": "Autonomous Container Handling/Movement System", "outcome": "Finalist", "winner": false, "companyWebsite": "https://www.pacmartech.com" },
+    { "company": "Phenix Solutions, Inc", "companyId": "xtech-company-phenix-solutions", "submissionId": "xtech-submission-phenix-solutions", "submission": "Phenix Solutions Ultra 2XL Heavy-Lift UAS", "topic": "Uncrewed Aerial Payload Transportation", "outcome": "Finalist", "winner": false, "companyWebsite": "https://www.phenixuas.com" },
+    { "company": "Sesame Solar", "companyId": "xtech-company-sesame-solar", "submissionId": "xtech-submission-sesame-solar", "submission": "Fuel-free, off-grid containerized mobile power solution", "topic": "Future Power Generation", "outcome": "Finalist", "winner": false, "companyWebsite": "https://sesame.solar" },
+    { "company": "Skyryse", "companyId": "xtech-company-skyryse", "submissionId": "xtech-submission-skyryse", "submission": "Syntry — Autonomous Aerial Payload Transportation Platform", "topic": "Uncrewed Aerial Payload Transportation", "outcome": "Finalist", "winner": false, "companyWebsite": "https://www.skyryse.com" },
+    { "company": "Stratom, Inc.", "companyId": "xtech-company-stratom", "submissionId": "xtech-submission-stratom", "submission": "Autonomous and Robotic Remote Refueling Point (AR3P)", "topic": "Autonomous UAV/UGV Forward Refueling/Recharge System", "outcome": "Finalist", "winner": false, "companyWebsite": "https://www.stratom.com" }
+  ]
+}

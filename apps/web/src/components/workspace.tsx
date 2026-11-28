@@ -17,6 +17,7 @@ import {
 import { formatHistoricalDate } from "@/lib/f20-data";
 import { categoriesForEntity, categoryOptionsForSection } from "@/lib/catalog-taxonomy";
 import { F20EntityProfile, F20ProgramProfile, HistoricalRecordDetail } from "@/components/f20-views";
+import { xtechKineticReachDisclosureLimit, xtechKineticReachSources } from "@/lib/xtech-kinetic-data";
 
 type AtlasState = { focusId: string | null; pinnedIds: string[]; compareIds: string[] };
 type SavedAtlas = { id: string; name: string; updatedAt: string; state: AtlasState };
@@ -118,8 +119,8 @@ function connectedEntities(contextIds: string[]) {
 function sectionEntities(section: WorkspaceSection) {
   if (section === "companies") return allDemoEntities.filter((entity) => entity.kind === "company");
   if (section === "government") return allDemoEntities.filter((entity) => entity.jurisdiction === "US" && ["organization", "branch"].includes(entity.kind));
-  if (section === "programs") return allDemoEntities.filter((entity) => ["program", "initiative", "opportunity"].includes(entity.kind));
-  if (section === "contracts") return allDemoEntities.filter((entity) => ["contract", "opportunity"].includes(entity.kind));
+  if (section === "programs") return allDemoEntities.filter((entity) => ["program", "initiative", "opportunity", "submission"].includes(entity.kind));
+  if (section === "contracts") return allDemoEntities.filter((entity) => ["contract", "opportunity", "award"].includes(entity.kind));
   if (section === "briefings") return allDemoEntities.filter((entity) => entity.kind === "event");
   if (section === "watchlist") return [];
   return allDemoEntities;
@@ -195,7 +196,7 @@ function EntityCard({
   const category = categoriesForEntity(entity)[0];
   return <article className={`record-card ${focused ? "record-card-active" : ""}`}>
     <div className="record-card-main">
-      <div className="record-meta"><span className={kindClass(entity.kind)}>{kindLabels[entity.kind]}</span>{entity.organizationType && <span className="organization-type-label">{entity.organizationType}</span>}{category && <span className="taxonomy-label">{category.label}</span>}{entity.dataset === "public_reference" && <span className="public-ref-label">Public reference</span>}{entity.recordType && <span className="record-type-label">{entity.recordType.replaceAll("_", " ")}</span>}</div>
+      <div className="record-meta"><span className={kindClass(entity.kind)}>{kindLabels[entity.kind]}</span>{entity.organizationType && <span className="organization-type-label">{entity.organizationType}</span>}{category && <span className="taxonomy-label">{category.label}</span>}{entity.dataset === "public_reference" && <span className="public-ref-label">Public reference</span>}{entity.recordStatus && <span className="record-type-label">{entity.recordStatus}</span>}{entity.recordType && <span className="record-type-label">{entity.recordType.replaceAll("_", " ")}</span>}{entity.amount && <span className="record-type-label">{entity.amount}</span>}</div>
       <Link className="record-title-button" href={href}>{entity.title}</Link>
       {(entity.date || entity.location) && <div className="record-footer">{entity.date && <time>{entityDate(entity)}</time>}{entity.date && entity.location && <span>·</span>}{entity.location && <span>{entity.location}{entity.dataset === "sourced_historical_demo" ? ` · approximate ${entity.geographicPrecision ?? "location"} pin` : ""}</span>}</div>}
     </div>
@@ -222,6 +223,52 @@ function Watchlist({ ids, hrefForRecord, onUnwatch }: { ids: string[]; hrefForRe
   const items = validIds(ids).map((id) => entityById.get(id)).filter((entity): entity is DemoEntity => Boolean(entity));
   if (!items.length) return <div className="empty-state"><h2>Nothing watched yet</h2><p>Use Watch on any company, program, event, or record to keep it here. Passive views are not added.</p><Link className="button button-primary" href="/atlas">Explore records</Link></div>;
   return <section className="watch-list panel" aria-label="Watched entities">{items.map((entity) => <article className="watch-row" key={entity.id}><div><span className={kindClass(entity.kind)}>{kindLabels[entity.kind]}</span><Link href={hrefForRecord(entity.id)}>{entity.title}</Link></div><button className="button button-small" onClick={() => onUnwatch(entity.id)}>Unwatch</button></article>)}</section>;
+}
+
+function CompetitionParticipation({ entity, hrefForRecord }: { entity: DemoEntity; hrefForRecord: (id: string) => string }) {
+  const isKineticReach = entity.id === "xtech-kinetic-reach-2026";
+  const submissions = allDemoEntities.filter((item) => item.kind === "submission" && item.parentIds.includes(entity.id));
+  const companySubmissions = allDemoEntities.filter((item) => item.kind === "submission" && item.parentIds.includes(entity.id));
+  const awards = allDemoEntities.filter((item) => item.kind === "award" && item.parentIds.includes(entity.id));
+
+  if (isKineticReach) {
+    return <section className="org-tree-section competition-detail">
+      <div className="competition-section-heading"><div><h3>Published finalist roster</h3><p>15 named finalists · 5 competition cash-prize winners · submission-level records are linked below.</p></div></div>
+      <p className="data-coverage-note">{xtechKineticReachDisclosureLimit}</p>
+      <div className="competition-roster" role="list">
+        {submissions.map((submission) => {
+          const companyId = submission.parentIds.find((id) => id !== entity.id);
+          const company = companyId ? entityById.get(companyId) : undefined;
+          const award = awards.find((item) => companyId && item.parentIds.includes(companyId));
+          return <article className="competition-participant-row" role="listitem" key={submission.id}>
+            <div><span className="record-type-label">{submission.recordStatus}</span><Link className="competition-company-link" href={company ? hrefForRecord(company.id) : "#"}>{company?.title ?? "Company record"}</Link><Link className="competition-submission-link" href={hrefForRecord(submission.id)}>{submission.title}</Link></div>
+            {award && <Link className="competition-prize-link" href={hrefForRecord(award.id)}>{award.amount} prize record</Link>}
+          </article>;
+        })}
+      </div>
+      <div className="competition-follow-on">
+        <h3>Separate follow-on opportunity</h3>
+        {allDemoEntities.filter((item) => item.kind === "opportunity" && item.parentIds.includes(entity.id)).map((item) => <Link key={item.id} href={hrefForRecord(item.id)}>{item.title} · closes {item.date} · not an award</Link>)}
+      </div>
+      <div className="org-link-group"><span>Sources</span>{xtechKineticReachSources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.label} ↗</a>)}</div>
+    </section>;
+  }
+
+  if (entity.kind !== "company" || !companySubmissions.length) return null;
+  return <section className="org-tree-section competition-detail">
+    <h3>Competition participation</h3>
+    {companySubmissions.map((submission) => {
+      const competitionId = submission.parentIds.find((id) => id !== entity.id);
+      const competition = competitionId ? entityById.get(competitionId) : undefined;
+      const award = allDemoEntities.find((item) => item.kind === "award" && item.parentIds.includes(entity.id) && item.parentIds.includes(submission.id));
+      return <article className="participation-card" key={submission.id}>
+        <div><span className="record-type-label">{submission.recordStatus}</span><Link href={hrefForRecord(submission.id)}>{submission.title}</Link></div>
+        {competition && <Link className="participation-parent-link" href={hrefForRecord(competition.id)}>{competition.title}</Link>}
+        {award && <Link className="participation-parent-link" href={hrefForRecord(award.id)}>{award.amount} competition prize · view award record</Link>}
+        {submission.sourceUrl && <a className="participation-parent-link" href={submission.sourceUrl} target="_blank" rel="noreferrer">Source: {submission.sourceLabel ?? "Army xTech"} ↗</a>}
+      </article>;
+    })}
+  </section>;
 }
 
 export function Workspace({ initialSection = "overview", initialFocusId, profileProgramId, profileEntityId }: { initialSection?: WorkspaceSection; initialFocusId?: string; profileProgramId?: string; profileEntityId?: string }) {
@@ -480,7 +527,18 @@ export function Workspace({ initialSection = "overview", initialFocusId, profile
         const profile = entityById.get(profileEntityId)!;
         return profile.dataset === "sourced_historical_demo" && !["event", "opportunity", "contract"].includes(profile.kind)
           ? <F20EntityProfile entity={profile} pinnedIds={atlas.pinnedIds} watched={watchIds.includes(profile.id)} onPin={(id) => toggleId("pinnedIds", id)} onWatch={toggleWatch} onUseFilter={applyEntityFilter} onFocus={openEntityProfile} hrefForRecord={profileHref} />
-          : <section className="panel standalone-record"><div className="record-meta"><span className={kindClass(profile.kind)}>{kindLabels[profile.kind]}</span>{profile.organizationType && <span className="organization-type-label">{profile.organizationType}</span>}{categoriesForEntity(profile).map((category) => <span className="taxonomy-label" key={category.id}>{category.label}</span>)}<span className={profile.synthetic ? "synthetic-label" : profile.dataset === "public_reference" ? "public-ref-label" : "historical-badge"}>{profile.synthetic ? "Synthetic fixture" : profile.dataset === "public_reference" ? "Public reference" : "Sourced historical demo"}</span></div><h2>{profile.title}</h2><p>{profile.summary}</p>{profile.dataset === "public_reference" && profile.sourceUrl && <a className="public-source-link" href={profile.sourceUrl} target="_blank" rel="noreferrer">{profile.sourceLabel ?? "Official source"} ↗</a>}<div className="entity-profile-actions"><button className="button button-small" onClick={() => toggleId("pinnedIds", profile.id)}>{atlas.pinnedIds.includes(profile.id) ? "Pinned" : "Pin"}</button><button className="button button-small" onClick={() => toggleWatch(profile.id)}>{watchIds.includes(profile.id) ? "Watching" : "Watch"}</button><button className="button button-primary" onClick={() => applyEntityFilter(profile.id)}>Use as filter in Explore</button></div>{profile.jurisdiction === "US" && <section className="org-tree-section"><h3>Organization links</h3>{profile.parentIds.length > 0 && <div className="org-link-group"><span>Parent</span>{profile.parentIds.map((id) => entityById.get(id)).filter((item): item is DemoEntity => Boolean(item)).map((item) => <Link key={item.id} href={profileHref(item.id)}>{item.title}</Link>)}</div>}{allDemoEntities.filter((item) => item.parentIds.includes(profile.id)).length > 0 && <div className="org-link-group"><span>Components and related offices</span>{allDemoEntities.filter((item) => item.parentIds.includes(profile.id)).map((item) => <Link key={item.id} href={profileHref(item.id)}>{item.title}</Link>)}</div>}</section>}{profile.dataset === "sourced_historical_demo" && <HistoricalRecordDetail entity={profile} onFocus={openEntityProfile} onPin={(id) => toggleId("pinnedIds", id)} pinnedIds={atlas.pinnedIds} hrefForRecord={recordHref} />}</section>;
+          : <section className="panel standalone-record">
+            <div className="record-meta"><span className={kindClass(profile.kind)}>{kindLabels[profile.kind]}</span>{profile.organizationType && <span className="organization-type-label">{profile.organizationType}</span>}{categoriesForEntity(profile).map((category) => <span className="taxonomy-label" key={category.id}>{category.label}</span>)}<span className={profile.synthetic ? "synthetic-label" : profile.dataset === "public_reference" ? "public-ref-label" : "historical-badge"}>{profile.synthetic ? "Synthetic fixture" : profile.dataset === "public_reference" ? "Public reference" : "Sourced historical demo"}</span></div>
+            <h2>{profile.title}</h2><p>{profile.summary}</p>
+            {profile.dataset === "public_reference" && profile.sourceUrl && <a className="public-source-link" href={profile.sourceUrl} target="_blank" rel="noreferrer">{profile.sourceLabel ?? "Official source"} ↗</a>}
+            {profile.externalUrl && <a className="public-source-link" href={profile.externalUrl} target="_blank" rel="noreferrer">Company website ↗</a>}
+            {profile.amount && <p className="record-amount">Amount listed: <strong>{profile.amount}</strong></p>}
+            {profile.recordStatus && <p className="record-status-copy">Status: {profile.recordStatus}</p>}
+            <div className="entity-profile-actions"><button className="button button-small" onClick={() => toggleId("pinnedIds", profile.id)}>{atlas.pinnedIds.includes(profile.id) ? "Pinned" : "Pin"}</button><button className="button button-small" onClick={() => toggleWatch(profile.id)}>{watchIds.includes(profile.id) ? "Watching" : "Watch"}</button><button className="button button-primary" onClick={() => applyEntityFilter(profile.id)}>Use as filter in Explore</button></div>
+            {profile.jurisdiction === "US" && <section className="org-tree-section"><h3>Organization links</h3>{profile.parentIds.length > 0 && <div className="org-link-group"><span>Parent / program</span>{profile.parentIds.map((id) => entityById.get(id)).filter((item): item is DemoEntity => Boolean(item)).map((item) => <Link key={item.id} href={profileHref(item.id)}>{item.title}</Link>)}</div>}{allDemoEntities.filter((item) => item.parentIds.includes(profile.id) && ["organization", "branch"].includes(item.kind)).length > 0 && <div className="org-link-group"><span>Components and related offices</span>{allDemoEntities.filter((item) => item.parentIds.includes(profile.id) && ["organization", "branch"].includes(item.kind)).map((item) => <Link key={item.id} href={profileHref(item.id)}>{item.title}</Link>)}</div>}</section>}
+            <CompetitionParticipation entity={profile} hrefForRecord={profileHref} />
+            {profile.dataset === "sourced_historical_demo" && <HistoricalRecordDetail entity={profile} onFocus={openEntityProfile} onPin={(id) => toggleId("pinnedIds", id)} pinnedIds={atlas.pinnedIds} hrefForRecord={recordHref} />}
+          </section>;
       })()
       : <>
         <section className="explorer panel" aria-label="Atlas explorer">
